@@ -77,17 +77,17 @@ bindingoffset=0mm, top=25mm,bottom=25mm}
 Unbounded Parameter Space}
 \begin{document}
 \begin{abstract}
-Enriching the dataset with gradient information has been revealed to be effective in training with $H_1$ objectives, while
-nonconvex regularization using an infinite dictionary of ReLU neurons is able to construct neural networks 
-with desired apprximation guarantee and sparsity. 
+Enriching the dataset with gradient information has been revealed to be effective in training with $H^1$ objectives,
+at the same time, nonconvex regularization using an infinite dictionary of ReLU neurons is able to construct neural networks 
+with the desired approximation guarantees and sparsity. 
 Combining gradient-augmented training with nonconvex regularization seems to combine the advantages of both,
-however, the current researchs rely mostly on the ReLU setting, 
+however, current research relies mostly on the ReLU setting, 
 which is infeasible for gradient training. 
-Switching to other activation functions proposes challenges 
-since it generally breaks the assumption of compact dictionary presented in most of the frameworks.  
-We give the existence proof that extends to unbounded dictionary and shows every local minimizer
-has finite support and satisfies a covering-number bound. 
-A Primal-Dual-Active-Point (PDAP) algorithm is proposed with $O(n^{-1/2})$ best-iterate bound.  
+Switching to other activation functions poses challenges 
+since it generally breaks the assumption of a compact dictionary in most of the frameworks.  
+We give an existence proof that extends to unbounded dictionaries and show that every local minimizer not only
+has finite support, but the width of the network also satisfies a covering-number bound. 
+A Primal-Dual-Active-Point (PDAP) algorithm is proposed with an $O(n^{-1/2})$ best-iterate bound.  
 
 \end{abstract}
 \maketitle
@@ -95,7 +95,7 @@ A Primal-Dual-Active-Point (PDAP) algorithm is proposed with $O(n^{-1/2})$ best-
 
 \newpage
 \section{Introduction}
-When it comes to approximate the loss function with neural network, one of the focus is the sparsity. 
+When it comes to approximating the loss function with neural networks, one focus is sparsity. 
 The number of neurons $N$ itself becomes an optimization variable.
 Although width alone does not generally explain a model's inductive bias
 \cite{neyshabur2014search}, it is crucial for computational efficiency in many problems.
@@ -113,7 +113,7 @@ the second-order weak derivative of ReLU does not exist as a function while it i
 use it to approximate higher-order derivatives.
 We need to extend to smooth activation functions.
 However, such an extension requires a treatment of the unbounded space of inner
-parameters, which breaks the assumptions of the theoretic framework, which most of the previous literature \cite{pieper2022nonconvex} \cite{bredies2013inverse} \cite{azmi2021optimal} rely on. 
+parameters, which breaks the assumptions of the theoretical framework that most of the previous literature \cite{pieper2022nonconvex,bredies2013inverse,azmi2021optimal} relies on. 
 
 For positively $k$-homogeneous activations, radial scaling can be absorbed
 into the outer coefficient, and the network has an equivalent representation
@@ -160,7 +160,7 @@ forward--backward two-point boundary value problem:
 \right.
 \end{equation*}
 The open-loop control does not adjust in response to state disturbances \cite{azmi2021optimal}. In addition, numerical methods for the two-point boundary value problem are sensitive to the initial guess and may fail to converge.
-The second approach leverage the dynamic programming principle and introduces the value function
+The second approach leverages the dynamic programming principle and introduces the value function
 $V(t,x):=\inf_u\mathcal C(u;t,x)$,
 which satisfies the Hamilton--Jacobi--Bellman (HJB) equation in the viscosity
 sense:
@@ -232,7 +232,7 @@ l^M(\mu_{\boldsymbol\omega,c}):=
 +|g^m-\nabla\mathcal N_{\boldsymbol\omega,c}(x^m)|^2
 \right).
 \end{equation*}
-Fix a bounded Lipschitz domain $D\subset\mathbb R^d$, 
+Given a bounded Lipschitz domain $D\subset\mathbb R^d$,
 Section~3 introduces the corresponding population fidelity $L$ with respect
 to Lebesgue measure on $D$.
 
@@ -241,8 +241,8 @@ The contributions are the following.
 \begin{enumerate}
 	\item \emph{Nonhomogeneous activations on the unbounded parameter domain.}
 	We adopt the objective function with gradient information from \cite{azmi2021optimal} and the nonconvex penalty from \cite{pieper2022nonconvex}. 
-	Like in \cite{pieper2022nonconvex}, we require the concave scalar penalties to have finite positive right slope.
-	However, unlike the original paper which focuses on the ReLU case, we allow the activation functions to be nonhomogeneous, with inner parameters in an unbounded domain.
+	As in \cite{pieper2022nonconvex}, we require the concave scalar penalties to have finite positive right slope.
+	However, unlike the original paper, which focuses on the ReLU case, we allow the activation functions to be nonhomogeneous, with inner parameters in an unbounded domain.
 	We prove a weak representation of the penalty $\Phi_\phi$ and derive weak-* lower semicontinuity
 	(Theorem~\ref{thm:phi-lsc} and Corollary~\ref{cor:phi-lsc-sublevels}).
 	In Theorem~\ref{thm:normalization} with the normalized atom $K_p$,
@@ -251,7 +251,7 @@ The contributions are the following.
 	satisfying the stated polynomial growth condition, with inner parameters in $\Omega=\mathbb R^{d+1}$ (Theorem~\ref{thm:existence}).
 	Under strong concavity of the penalty on every bounded interval,
 	we prove that every local minimizer is finite atomic as in \cite{pieper2022nonconvex}.
-	However, we further extend the result and prove that the number of neurons of optimal network admits an a priori bound
+	However, we further extend the result and prove that the number of neurons of an optimal network admits an a priori bound
 	(Theorem~\ref{thm:finite_support}, Corollary~\ref{cor:finite-global-minimizer}). 
 	We propose a new version of the PDAP algorithm.
 	For the single-atom PDAP scheme with exact search and monotone correction,
