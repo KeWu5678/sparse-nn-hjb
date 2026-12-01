@@ -73,45 +73,61 @@ bindingoffset=0mm, top=25mm,bottom=25mm}
 \DeclareMathOperator*{\argmin}{arg\,min}
 \newcommand{\reluk}{\relu^{k}}
 
-\title[Optimal feedback law recovery]{Optimal Feedback Law Recovery by
-Gradient-Augmented Neural Network with Nonconvex Regularization on the
+\title[Optimal feedback law recovery]{Gradient-Augmented training with Nonconvex Regularization on the
 Unbounded Parameter Space}
 \begin{document}
 \begin{abstract}
-We recover optimal feedback laws for nonlinear control problems by
-approximating Hamilton--Jacobi--Bellman value functions with sparse shallow
-neural networks. Numerical estimates of the value and gradient are
-generated from the open-loop problem by the Pontryagin maximum principle, and
-the network is trained with a gradient-augmented $H^1$ fidelity. 
-
-For nonhomogeneous activation functions on
-the unbounded parameter space $\Omega=\mathbb R^{d+1}$, we study the normalized objective
-\begin{equation*}
-	J(\mu)=L(\mu)+\alpha\Phi_\phi(\mu_p),
-\end{equation*}
-where $\Phi_\phi$ is induced by a concave scalar penalty $\phi$ with finite positive right slope at zero,
-and $\mu_p=w_p\mu$ with $p>0$ and $w_p(\omega)=1+|\omega|^p$. 
-Under polynomial growth, choosing $p$ sufficiently large makes the normalized dictionary vanish at infinity.
-This yields existence of the global minimum by normalized weak-* compactness. 
-If the penalty is strongly concave on every bounded interval, every local minimizer
+Enriching the dataset with gradient information has been revealed to be effective in training with $H_1$ objectives, while
+nonconvex regularization using an infinite dictionary of ReLU neurons is able to construct neural networks 
+with desired apprximation guarantee and sparsity. 
+Combining gradient-augmented training with nonconvex regularization seems to combine the advantages of both,
+however, the current researchs rely mostly on the ReLU setting, 
+which is infeasible for gradient training. 
+Switching to other activation functions proposes challenges 
+since it generally breaks the assumption of compact dictionary presented in most of the frameworks.  
+We give the existence proof that extends to unbounded dictionary and shows every local minimizer
 has finite support and satisfies a covering-number bound. 
-We propose a Primal-Dual-Active-Point (PDAP) algorithm.
-For the single-atom PDAP scheme with exact search and monotone correction,
-we prove an $O(n^{-1/2})$ best-iterate bound on the first-order optimality residual for atom insertion.
+A Primal-Dual-Active-Point (PDAP) algorithm is proposed with $O(n^{-1/2})$ best-iterate bound.  
 
-For positively $k$-homogeneous activations, we give an
-equivalent measure problem on the unit sphere with the fractional-exponent penalty
-$|c|^{2/(k+1)}$ on the outer coefficients. For $\reluk$ with $k\ge2$, every local minimizer has finite support,
-while every global minimizer satisfies an explicit a priori width bound. 
-An insertion algorithm based on the optimality condition is proposed.
-
-We study the resulting algorithms on the Van der Pol oscillator and pendulum
-swing-up benchmarks; the latter has a value function with a discontinuous gradient.
 \end{abstract}
 \maketitle
 \tableofcontents
 
+\newpage
 \section{Introduction}
+When it comes to approximate the loss function with neural network, one of the focus is the sparsity. 
+The number of neurons $N$ itself becomes an optimization variable.
+Although width alone does not generally explain a model's inductive bias
+\cite{neyshabur2014search}, it is crucial for computational efficiency in many problems.
+Furthermore, sparsity is useful for certain applications, such as knowledge distillation and deconvolution of point-like objects.
+A traditional sparse shallow network uses the ReLU activation and an
+$\ell^1$ penalty on the outer coefficients
+\cite{bengio2005convex,bach2017breaking}.  
+On the other hand, Pieper and Petrosyan \cite{pieper2022nonconvex} showed that convex penalties such as $\ell^1$
+cannot effectively eliminate redundant neurons when they cluster in a small
+neighborhood and introduced a nonconvex penalty for this purpose.
+
+
+But this formulation poses difficulties for gradient fitting since the formulation is restricted to the ReLU setting:
+the second-order weak derivative of ReLU does not exist as a function while it is a distribution, and we cannot
+use it to approximate higher-order derivatives.
+We need to extend to smooth activation functions.
+However, such an extension requires a treatment of the unbounded space of inner
+parameters, which breaks the assumptions of the theoretic framework, which most of the previous literature \cite{pieper2022nonconvex} \cite{bredies2013inverse} \cite{azmi2021optimal} rely on. 
+
+For positively $k$-homogeneous activations, radial scaling can be absorbed
+into the outer coefficient, and the network has an equivalent representation
+with inner parameters on the unit sphere. 
+However, for $k\ge2$, the induced nonconvex penalty has infinite right derivative at zero
+and the usual functional tools to prove the existence and optimality are not applicable. 
+For nonhomogeneous activations such
+as $\tanh$, softplus, and the Gaussian, radial scaling changes the atom and
+cannot be removed by normalization. Without normalization, sequences
+with $|\omega|\to\infty$ may retain a nonzero contribution to the represented
+function, as shown in Section~\ref{sec:escape}. 
+We will propose a different framework and address those difficulties in each case.
+
+
 The problem under consideration is the dynamic optimal control problem in the space-time domain
 \begin{equation*}
 \tag{$P$}\label{opt}
@@ -125,11 +141,10 @@ The problem under consideration is the dynamic optimal control problem in the sp
 	& y(t_0) = x,
 \end{aligned}
 \end{equation*}
-We assume $y(t)\in\mathbb R^d$, $u(t)\in\mathbb R^{m_u}$,
+with $y(t)\in\mathbb R^d$, $u(t)\in\mathbb R^{m_u}$,
 $h\in C^1(\mathbb R^d)$,
 $f\in C^1(\mathbb R^d;\mathbb R^d)$, and
-$g\in C^1(\mathbb R^d;\mathbb R^{d\times m_u})$. We assume a minimizer exists.
-
+$g\in C^1(\mathbb R^d;\mathbb R^{d\times m_u})$. 
 One approach computes an open-loop trajectory of the state, costate, and control
 for a fixed initial condition $x$. The Pontryagin maximum principle (PMP) yields a coupled
 forward--backward two-point boundary value problem:
@@ -144,17 +159,9 @@ forward--backward two-point boundary value problem:
 \end{aligned}
 \right.
 \end{equation*}
-The stationarity condition with respect to the control gives
-\begin{equation*}
-	u^*(t) = - \frac{1}{2\eta} g(y^*(t))^\top p^*(t)
-	\quad\text{for almost every }t\in(t_0,T).
-\end{equation*}
-
-An open-loop control does not adjust in response to state disturbances \cite{azmi2021optimal}. In addition, numerical methods for the two-point boundary value problem are sensitive to the initial guess and may fail to converge.
-The dynamic programming principle instead introduces the value function
-\begin{equation*}
-	V(t,x):=\inf_u\mathcal C(u;t,x)
-\end{equation*}
+The open-loop control does not adjust in response to state disturbances \cite{azmi2021optimal}. In addition, numerical methods for the two-point boundary value problem are sensitive to the initial guess and may fail to converge.
+The second approach leverage the dynamic programming principle and introduces the value function
+$V(t,x):=\inf_u\mathcal C(u;t,x)$,
 which satisfies the Hamilton--Jacobi--Bellman (HJB) equation in the viscosity
 sense:
 \begin{equation*}
@@ -173,22 +180,12 @@ $u^*(t,x)=-(2\eta)^{-1}g(x)^\top\nabla_x V(t,x)$.
 The value function encodes the optimal cost from every state.
 State feedback adapts the input to the current state.
 
-For nonlinear control problems, one usually seeks an optimal feedback law,
-which can be constructed from the value function obtained by solving the HJB equation.
-Computing this function is notoriously difficult because of the curse of dimensionality.
-Alongside classical methods, data-driven methods have therefore become
+Alongside classical methods to solve (\ref{HJB}), data-driven methods have therefore become
 increasingly common.
 One line of work, introduced in \cite{nakamura2021adaptive}, generates the training data with \eqref{TPBVP} and approximates the optimal value function from it.
-The feedback law is then synthesized from the fitted value function after validation.
-Its samples are causality-free: generating one does not require approximate
-values at neighbouring grid points.
 Moreover, Azmi, Kalise and Kunisch \cite{azmi2021optimal} enrich the dataset
-with adjoint information: a state-adjoint-control triple is generated by
-solving the open-loop problem, and, for an optimal trajectory, the adjoint
-supplies the value gradient at differentiability points.
-The value function is then approximated by hyperbolic cross basis functions
-with an $\ell^1$ penalty, and including the adjoint data targets an $H^1$
-approximation. Neural network approximations form another growing line of work
+with adjoint information and the value function is then approximated by hyperbolic cross basis functions.
+Neural network approximations form another growing line of work
 \cite{lutter2020hjb, shilova2023revisiting}. Other prior information, such as
 semiconcavity of the value function, can also be incorporated. Alternatively,
 one can use an HJB- or physics-informed loss
@@ -239,39 +236,6 @@ Fix a bounded Lipschitz domain $D\subset\mathbb R^d$,
 Section~3 introduces the corresponding population fidelity $L$ with respect
 to Lebesgue measure on $D$.
 
-
-Another focus of this study is the sparsity of the network. 
-The number of neurons $N$ is itself an optimization variable.
-Although width alone does not generally explain a model's inductive bias
-\cite{neyshabur2014search}, sparsity is crucial for computational efficiency
-in many problems.
-Furthermore, sparsity is useful for certain applications, such as knowledge distillation and deconvolution of point-like objects.
-
-
-A traditional sparse shallow network uses the ReLU activation and an
-$\ell^1$ penalty on the outer coefficients
-\cite{bengio2005convex,bach2017breaking}.  
-Pieper and Petrosyan \cite{pieper2022nonconvex} showed that convex penalties
-cannot effectively eliminate redundant neurons when they cluster in a small
-neighborhood and introduced a nonconvex penalty for this purpose.
-However this formulation poses difficulties for gradient fitting since the formulation is restricted to the ReLU setting:
-the second-order weak derivative of ReLU does not exist as a function while it is a distribution, and we cannot
-use it to approximate higher-order derivatives.
-We need to extend to smooth activation functions.
-
-
-Such an extension requires a treatment of the unbounded space of inner
-parameters for gradient training.
-1. For positively $k$-homogeneous activations, radial scaling can be absorbed
-into the outer coefficient, and the network has an equivalent representation
-with inner parameters on the unit sphere. 
-However, for $k\ge2$, the induced nonconvex penalty has infinite right derivative at zero
-and the usual functional tools to prove the existence and optimality are not applicable. 
-2. For nonhomogeneous activations such
-as $\tanh$, softplus, and the Gaussian, radial scaling changes the atom and
-cannot be removed by normalization. Without normalization, sequences
-with $|\omega|\to\infty$ may retain a nonzero contribution to the represented
-function, as shown in Section~\ref{sec:escape}. We address those difficulties in each case.
 \paragraph{\emph{Contributions}}
 The contributions are the following.
 \begin{enumerate}
@@ -2734,14 +2698,7 @@ Theorem~\ref{thm:quantitative-insertion} at $\mu_k$ to select an exact
 maximizer $\omega^*$ and insert $c(\omega^*)\delta_{\omega^*}$.
 Then apply a monotone coefficient correction, which does not increase the
 objective relative to the iterate immediately after insertion. Then
-\begin{align*}
-	\sum_{k=0}^{\infty}\Delta_k^2
-	&\le 2B_p^2J(\mu_0),\\
-	\Delta_k&\longrightarrow0,\\
-	\min_{0\le k<n}\Delta_k
-	&\le B_p\sqrt{\frac{2J(\mu_0)}{n}}
-	\qquad(n\ge1).
-\end{align*}
+\[\sum_{k=0}^{\infty}\Delta_k^2 \le 2B_p^2J(\mu_0), \qquad \Delta_k \longrightarrow 0, \qquad \min_{0\le k<n}\Delta_k \le B_p\sqrt{\frac{2J(\mu_0)}{n}} \quad (n\ge1).\]
 These conclusions do not assert convergence of $(\mu_k)$ to a global
 minimizer or an objective gap rate.
 \end{corollary}
