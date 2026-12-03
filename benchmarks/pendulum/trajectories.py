@@ -8,7 +8,7 @@ from typing import Callable
 import numpy as np
 from scipy.integrate import solve_ivp
 
-from src.OpenLoop.pendulum.problem import PendulumSwingUpProblem
+from benchmarks.pendulum.problem import PendulumSwingUpProblem
 
 
 @dataclass(frozen=True)

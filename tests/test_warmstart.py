@@ -3,9 +3,9 @@
 import pytest
 import torch
 
-from src.config import make_penalty, resolve_model, validate_model_config
-from src.models import SparseNetwork
-from src.PDAP.warmstart import warm_start
+from nnforhjb.config import make_penalty, resolve_model, validate_model_config
+from nnforhjb.models import SparseNetwork
+from nnforhjb.PDAP.warmstart import warm_start
 
 
 @pytest.mark.parametrize("sign", [-1.0, 1.0])

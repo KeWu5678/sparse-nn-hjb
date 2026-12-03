@@ -22,15 +22,16 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 import scipy
 
-from src.data import DATA_DIR, file_sha256
-from src.OpenLoop.allen_cahn import AllenCahnProblem
-from src.OpenLoop.collocation import (
+from benchmarks.allen_cahn import AllenCahnProblem
+from benchmarks.collocation import (
     BatchError,
     CollocationConfig,
     CollocationSolver,
     SampleFailure,
 )
-from src.OpenLoop.sampling import sobol_initial_states
+from benchmarks.sampling import sobol_initial_states
+from nnforhjb.data import file_sha256
+from scripts.paths import DATA_DIR
 
 
 def main(argv=None) -> None:
@@ -75,9 +76,9 @@ def _parse_args(argv):
 
 
 def _generation_metadata(problem, config, args) -> dict:
-    sources = [Path(__file__), ROOT / "src/data.py",
-               ROOT / "src/OpenLoop/collocation.py", ROOT / "src/OpenLoop/sampling.py",
-               *sorted((ROOT / "src/OpenLoop/allen_cahn").glob("*.py"))]
+    sources = [Path(__file__), ROOT / "src/nnforhjb/data.py",
+               ROOT / "benchmarks/collocation.py", ROOT / "benchmarks/sampling.py",
+               *sorted((ROOT / "benchmarks/allen_cahn").glob("*.py"))]
     return {
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "source": "https://jmlr.org/papers/volume24/22-1010/22-1010.pdf",

@@ -19,7 +19,7 @@ command -v docker >/dev/null || fail "Docker is not installed; install Docker De
 docker info >/dev/null 2>&1 || fail "Docker is not running; start Docker Desktop and retry."
 
 echo "init: syncing the Python environment"
-uv sync --extra dev
+uv sync --locked --extra experiments --no-dev
 
 echo "init: starting the MLflow server"
 docker compose -f "$COMPOSE_FILE" up -d

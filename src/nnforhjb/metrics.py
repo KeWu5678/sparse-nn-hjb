@@ -1,7 +1,7 @@
 """The quantities a training run records, each defined once.
 
 ``CATALOG`` lists every metric name a run may record: evaluation produces
-these names, History stores them, ``src.tracking`` refuses any other name, and
+these names, History stores them, ``nnforhjb.tracking`` refuses any other name, and
 analysis reads them back from MLflow. Names follow ``<quantity>_<split>``. The
 splits are the training and validation samples and, for regional evaluation,
 the switching tube and the rest of the region-evaluation pool.
@@ -13,7 +13,7 @@ objective uses) or ``none`` (counts, indices, times and memory).
 A run records each name once, at its selected checkpoint, and each checkpoint
 metric also as a training curve named with ``TRACE_PREFIX``.
 
-Run ``python -m src.metrics`` to print the catalog as a Markdown table.
+Run ``python -m nnforhjb.metrics`` to print the catalog as a Markdown table.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ _CHECKPOINT = (
     Metric("radius_r95", "smallest atom radius ‖(a_j, b_j)‖ holding 95% of Σ |c_j|", "training"),
     Metric("radius_max", "largest atom radius ‖(a_j, b_j)‖", "training"),
 )
-"""Measured at every checkpoint by ``src.eval.evaluate_checkpoint``."""
+"""Measured at every checkpoint by ``nnforhjb.eval.evaluate_checkpoint``."""
 
 _RUN = (
     Metric("best_iteration", "selected checkpoint: the least objective_train"),
@@ -81,7 +81,7 @@ _RUN = (
     Metric("evaluation_seconds", "wall time of checkpoint evaluation"),
     Metric("process_peak_rss_bytes", "lifetime peak resident memory of the training process"),
 )
-"""Recorded once per run by ``src.training.run_training``."""
+"""Recorded once per run by ``nnforhjb.training.run_training``."""
 
 _REGIONAL = (
     *(Metric(f"rel_{kind}_{region}", f"{meaning} {_REGION[region]}", "physical", "lower")
@@ -93,7 +93,7 @@ _REGIONAL = (
              f"mean |V̂ − V| + ‖∇V̂ − ∇V‖ in distance bin {k} (1 = nearest the switching set) "
              "/ that mean over the dataset", "physical") for k in range(1, DISTANCE_BINS + 1)),
 )
-"""Measured at the selected checkpoint by ``src.eval.region_metrics``."""
+"""Measured at the selected checkpoint by ``nnforhjb.eval.region_metrics``."""
 
 CHECKPOINT_METRICS = tuple(metric.name for metric in _CHECKPOINT)
 CATALOG = {metric.name: metric for metric in (*_CHECKPOINT, *_RUN, *_REGIONAL)}

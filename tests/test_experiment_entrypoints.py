@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.parametrize("problem", ["vdp", "pendulum"])
 def test_openloop_import_does_not_create_output_directories(monkeypatch, problem):
     # Initialize plotting dependencies before testing the experiment's import.
-    importlib.import_module("src.plots")
+    importlib.import_module("nnforhjb.plots")
 
     def unexpected_mkdir(*args, **kwargs):
         pytest.fail("importing an experiment must not create output directories")

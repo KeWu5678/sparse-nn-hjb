@@ -42,22 +42,27 @@ from omegaconf import DictConfig, ListConfig, OmegaConf
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.config import make_penalty, resolve_model, validate_model_config, validate_optimizer_config
-from src.config.schema import ExperimentConfig
-from src.data import (
-    DATA_DIR,
+from nnforhjb.config import (
+    make_penalty,
+    resolve_model,
+    validate_model_config,
+    validate_optimizer_config,
+)
+from nnforhjb.config.schema import ExperimentConfig
+from nnforhjb.data import (
     file_sha256,
     load_arrays,
     load_value_samples,
     make_dataloaders,
     normalize_value_samples,
 )
-from src.eval import region_metrics
-from src.logging import configure_logging
-from src.models import SparseNetwork
-from src.PDAP import PDAP, History
-from src.tracking import git_tags, log_config, log_fit, require_tracking_store
-from src.training import run_training
+from nnforhjb.eval import region_metrics
+from nnforhjb.logging import configure_logging
+from nnforhjb.models import SparseNetwork
+from nnforhjb.PDAP import PDAP, History
+from nnforhjb.tracking import git_tags, log_config, log_fit, require_tracking_store
+from nnforhjb.training import run_training
+from scripts.paths import DATA_DIR
 
 logger = structlog.get_logger(__name__)
 
@@ -114,7 +119,7 @@ def _run_experiment(cfg: DictConfig) -> None:
 
     # Data preprocessing is external to the network. The trainer holds only
     # configuration and returns a History.
-    samples = load_value_samples(cfg.data.path)
+    samples = load_value_samples(DATA_DIR / cfg.data.path)
     data, normalizer = normalize_value_samples(samples) if cfg.data.normalize else (samples, None)
     input_dim = data.x.shape[1]
     logger.info("data_loaded", path=cfg.data.path, input_dim=input_dim)
@@ -160,8 +165,8 @@ def _evaluate_regions(cfg: DictConfig, model_config: dict, history: History, sam
     if not cfg.eval.eval_pool:
         raise ValueError("eval.kind=region_split requires eval.eval_pool")
     network = history.restore(SparseNetwork(model_config))
-    pool = load_arrays(cfg.eval.eval_pool, "x", "v", "dv", "distance")
-    distance = (load_arrays(cfg.eval.distance_cache, "distance")["distance"]
+    pool = load_arrays(DATA_DIR / cfg.eval.eval_pool, "x", "v", "dv", "distance")
+    distance = (load_arrays(DATA_DIR / cfg.eval.distance_cache, "distance")["distance"]
                 if cfg.eval.distance_cache else None)
     region = region_metrics(network, normalizer, pool, tube_radius=cfg.eval.tube_radius,
                             samples=samples, distance=distance)
@@ -211,7 +216,7 @@ def hydra_choice_params(hydra_cfg) -> dict[str, str]:
 def provenance_tags(cfg: DictConfig) -> dict[str, str]:
     """What a later reader needs to trust the stored results.
 
-    Hashes of the files training and evaluation read; ``src.results`` refuses a
+    Hashes of the files training and evaluation read; ``nnforhjb.results`` refuses a
     dataset whose bytes changed.
     """
     tags = {"data_sha256": file_sha256(DATA_DIR / cfg.data.path)}

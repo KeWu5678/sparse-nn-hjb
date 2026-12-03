@@ -51,7 +51,7 @@ A semismooth Newton optimizer, written as a native PyTorch optimizer
 is implemented with a normal-map semismooth Newton
 method, closed-form global proximal maps for the fractional penalties $q\in\{1/2,\ 2/3,\ 1\}$.
 
-**MLflow** is the system of record. Every training job is one MLflow run holding
+**MLflow** is the system of record for the experiment runner. Each experiment job creates one MLflow run holding
 its resolved config, dataset hashes, errors in physical units, per-checkpoint
 traces, and the fit as `history.pt`.
 
@@ -69,11 +69,32 @@ to start if that subtree already exists or the tracking server is unreachable.
 Runs are deterministic under a fixed seed — re-running a completed configuration reproduces its metrics to
 seven digits.
 
-## Reproduce
+## Install the fitting library
+
+From the checkout, run `uv sync --locked --no-dev` or `python -m pip install .`.
+The two direct runtime dependencies are NumPy and PyTorch. Import the library as
+`nnforhjb`.
+
+```python
+from nnforhjb.data import load_value_samples, make_dataloaders
+
+samples = load_value_samples("data/my_samples.npz")
+train, valid = make_dataloaders(samples)
+```
+
+The path belongs to the caller. The file contains `x` of shape `(N,d)`, `v`
+of shape `(N,)`, and `dv` of shape `(N,d)`. For in-memory arrays use
+`ValueSamples(x, v, dv)` from the same module. See the [complete fitting
+example](.github/scripts/check_wheel.py) for a fit from tensors through prediction.
+
+## Reproduce the experiments
+
+The experiment setup installs the `experiments` extra for numerical solvers,
+plotting, Hydra sweeps, and MLflow tracking. The benchmark code lives in the checkout.
 
 ```bash
 scripts/init.sh                             # Python environment + local MLflow server (Docker)
-uv run python scripts/generate_vdp_data.py  # generate samples from open-loop solves
+uv run --no-dev --extra experiments python scripts/generate_vdp_data.py
 make sweep EXPERIMENT=log_penalty           # `make help` lists the presets
 ```
 
@@ -81,11 +102,14 @@ Results appear in the dashboard at <http://127.0.0.1:5000>. The generator writes
 a new dated folder under `rawdata/data/`; point `conf/data/vdp.yaml` at it to
 train on it.
 
+To run the test suite from a checkout, use `uv run --locked --extra experiments pytest`.
+
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Library: shallow networks, `PDAP/` insertion, `SSN/` optimizer, data/eval/plotting |
+| `src/nnforhjb/` | Installable library for fitting and evaluating sparse networks |
+| `benchmarks/` | Open-loop solvers and control problems for Van der Pol, pendulum, and Allen–Cahn |
 | `conf/` | Hydra configs — model families, datasets, evaluation, experiment sweeps |
 | `scripts/` | `train.py` entry point, dataset generators, `init.sh` |
 | `experiments/` | Current workflows, reference-data plotters, and local paper outputs |

@@ -1,17 +1,17 @@
 import numpy as np
 
-from src.data import load_value_samples
-from src.OpenLoop.pendulum.nonsmooth import (
+from benchmarks.pendulum.nonsmooth import (
     NonsmoothCurve,
     restrict_trajectory_to_curve,
 )
-from src.OpenLoop.pendulum.problem import PendulumSwingUpProblem
-from src.OpenLoop.pendulum.solver import PendulumPmpSolver, PendulumPmpSolverConfig
-from src.OpenLoop.pendulum.trajectories import (
+from benchmarks.pendulum.problem import PendulumSwingUpProblem
+from benchmarks.pendulum.solver import PendulumPmpSolver, PendulumPmpSolverConfig
+from benchmarks.pendulum.trajectories import (
     PmpTrajectory,
     backward_pmp_rhs,
     integrate_pmp_trajectory,
 )
+from nnforhjb.data import load_value_samples
 
 
 def test_problem_evaluates_hamiltonian_equations() -> None:

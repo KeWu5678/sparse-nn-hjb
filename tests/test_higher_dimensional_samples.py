@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from src.data import ValueSamples, load_value_samples, normalize_value_samples
-from src.OpenLoop.sampling import grid_initial_states, sobol_initial_states
+from benchmarks.sampling import grid_initial_states, sobol_initial_states
+from nnforhjb.data import ValueSamples, load_value_samples, normalize_value_samples
 
 
 @pytest.mark.parametrize("dimension", [2, 6, 10])

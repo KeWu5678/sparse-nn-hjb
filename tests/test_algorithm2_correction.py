@@ -6,12 +6,12 @@ import pytest
 import torch
 from ssn_test_problem import closure_for, synthetic_correction
 
-from src.config import make_penalty, resolve_model, validate_model_config
-from src.config.schema import TrainingConfig
-from src.data import make_dataloader
-from src.models import FractionalPenalty, SparseNetwork
-from src.PDAP import PDAP
-from src.SSN import SSN
+from nnforhjb.config import make_penalty, resolve_model, validate_model_config
+from nnforhjb.config.schema import TrainingConfig
+from nnforhjb.data import make_dataloader
+from nnforhjb.models import FractionalPenalty, SparseNetwork
+from nnforhjb.PDAP import PDAP
+from nnforhjb.SSN import SSN
 
 
 def test_prox_scale_for_fractional_penalty_uses_all_nonzero_coefficients() -> None:

@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from src.OpenLoop.pendulum.evaluation import assess_upright, select_stabilizing_fit
-from src.OpenLoop.pendulum.problem import PendulumSwingUpProblem
+from benchmarks.pendulum.evaluation import assess_upright, select_stabilizing_fit
+from benchmarks.pendulum.problem import PendulumSwingUpProblem
 
 
 def test_selection_prioritizes_stabilization_then_global_h1():

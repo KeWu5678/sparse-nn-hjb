@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """Shared rendering for value-function experiments and current-paper figures.
 
-Current-paper renderers accept prepared arrays; ``src.results`` owns saved-model
+Current-paper renderers accept prepared arrays; ``nnforhjb.results`` owns saved-model
 loading and physical prediction. Renderers are limited to the manuscript's
-included figures. Tabular summaries live in ``src/tables.py``.
+included figures. Tabular summaries live in ``src/nnforhjb/tables.py``.
 """
 
 import logging
@@ -165,7 +165,7 @@ def _get_field(dataset: Any, name: str) -> np.ndarray:
 # Neuron / H1 frontier
 # ---------------------------------------------------------------------------- #
 # Shared publication style for frontier plots (boxed variant — see
-# src.plotstyle.style_frontier_axes). Applied via rc_context so the module
+# nnforhjb.plotstyle.style_frontier_axes). Applied via rc_context so the module
 # leaves global rcParams untouched.
 _FRONTIER_RC = FRONTIER_RC  # compatibility name; typography belongs to plotstyle
 
@@ -500,7 +500,7 @@ def plot_value_surface(
     """Draw a prepared physical-coordinate value grid; clipping is display-only.
 
     The supplied V array is never modified. Model loading, checkpoint selection
-    and physical-coordinate evaluation belong to src.results.
+    and physical-coordinate evaluation belong to nnforhjb.results.
     """
     X0, X1, V = np.asarray(X0), np.asarray(X1), np.asarray(V)
     if X0.shape != X1.shape or X0.shape != V.shape or V.ndim != 2:
@@ -609,7 +609,7 @@ def plot_neuron_h1_frontier(
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         ax.set_xlim(left=0)
-        from src.plotstyle import style_frontier_axes
+        from nnforhjb.plotstyle import style_frontier_axes
         style_frontier_axes(ax)
         fig.tight_layout(pad=2.0)
         if save_path is not None:

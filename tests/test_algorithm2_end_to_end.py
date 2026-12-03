@@ -6,12 +6,12 @@ import numpy as np
 import pytest
 import torch
 
-from src.config import make_penalty, resolve_model, validate_model_config
-from src.config.schema import EnvConfig, ExperimentConfig, ModelConfig, TrainingConfig
-from src.data import ValueSamples, make_dataloaders
-from src.models import SparseNetwork
-from src.PDAP import PDAP
-from src.training import run_training
+from nnforhjb.config import make_penalty, resolve_model, validate_model_config
+from nnforhjb.config.schema import EnvConfig, ExperimentConfig, ModelConfig, TrainingConfig
+from nnforhjb.data import ValueSamples, make_dataloaders
+from nnforhjb.models import SparseNetwork
+from nnforhjb.PDAP import PDAP
+from nnforhjb.training import run_training
 
 
 @pytest.mark.parametrize("power", [1.0, 2.0, 3.0])

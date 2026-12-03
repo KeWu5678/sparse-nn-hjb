@@ -4,12 +4,12 @@ import pytest
 import torch
 from ssn_test_problem import coefficient_problem, correction_optimizer
 
-from src.config import make_penalty, resolve_model, validate_model_config
-from src.config.activations import ACTIVATIONS
-from src.data import make_dataloader
-from src.eval import evaluate_checkpoint
-from src.models import LogPenalty, SparseNetwork
-from src.models.penalty import _phi
+from nnforhjb.config import make_penalty, resolve_model, validate_model_config
+from nnforhjb.config.activations import ACTIVATIONS
+from nnforhjb.data import make_dataloader
+from nnforhjb.eval import evaluate_checkpoint
+from nnforhjb.models import LogPenalty, SparseNetwork
+from nnforhjb.models.penalty import _phi
 
 
 def _samples():

@@ -27,15 +27,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.OpenLoop.pendulum.nonsmooth import (  # noqa: E402
+from benchmarks.pendulum.nonsmooth import (  # noqa: E402
     NonsmoothCurve,
     restrict_trajectory_to_curve,
 )
-from src.OpenLoop.pendulum.solver import (  # noqa: E402
+from benchmarks.pendulum.solver import (  # noqa: E402
     PendulumPmpSolver,
     PendulumPmpSolverConfig,
 )
-from src.data import DATA_DIR, ValueSamples  # noqa: E402
+from scripts.paths import DATA_DIR  # noqa: E402
+from nnforhjb.data import ValueSamples  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:

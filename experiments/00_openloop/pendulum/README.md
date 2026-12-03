@@ -17,7 +17,7 @@ relative/absolute tolerances `1e-10`/`1e-12`.
 From the repository root:
 
 ```sh
-uv run python scripts/generate_pendulum_data.py \
+uv run --no-dev --extra experiments python scripts/generate_pendulum_data.py \
   --num-trajectories 2000 --contour-delta 0.05 --basin-value-max 70 \
   --level-set-samples 3900 --tag 20260924
 ```
@@ -82,7 +82,7 @@ new shared pool and aligned caches. The region split uses distance at most
 ## Plot the configured reference data
 
 ```sh
-uv run python experiments/00_openloop/pendulum/generate.py
+uv run --no-dev --extra experiments python experiments/00_openloop/pendulum/generate.py
 ```
 
 `make openloop` also runs this plotter and the VDP plotter. It reads existing

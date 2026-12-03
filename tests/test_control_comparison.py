@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from src.OpenLoop.comparison import accumulated_cost, solve_openloop_reference
-from src.OpenLoop.pendulum.problem import PendulumSwingUpProblem
-from src.OpenLoop.vdp.problem import VdpOptimalControlProblem
+from benchmarks.comparison import accumulated_cost, solve_openloop_reference
+from benchmarks.pendulum.problem import PendulumSwingUpProblem
+from benchmarks.vdp.problem import VdpOptimalControlProblem
 
 
 @pytest.mark.parametrize("horizon", [3.0, 1.5])

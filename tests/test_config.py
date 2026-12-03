@@ -9,18 +9,19 @@ from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
-from src.config import (
+from nnforhjb.config import (
     get_activation,
     make_penalty,
     resolve_model,
     validate_model_config,
     validate_optimizer_config,
 )
-from src.config.schema import ExperimentConfig, ModelConfig, TrainingConfig
-from src.data import DATA_DIR, load_value_samples
-from src.models import SparseNetwork
-from src.PDAP import PDAP
-from src.SSN import SSN
+from nnforhjb.config.schema import ExperimentConfig, ModelConfig, TrainingConfig
+from nnforhjb.data import load_value_samples
+from nnforhjb.models import SparseNetwork
+from nnforhjb.PDAP import PDAP
+from nnforhjb.SSN import SSN
+from scripts.paths import DATA_DIR
 
 # Must be registered before any compose() call below.
 ConfigStore.instance().store(name="config_schema", node=ExperimentConfig)
@@ -145,7 +146,7 @@ def test_construct_network_from_loaded_dataset() -> None:
         cfg = compose(config_name="config", overrides=["env.verbose=false"])
     if not (DATA_DIR / cfg.data.path).exists():
         pytest.skip(f"dataset not present (rawdata/ is gitignored): {cfg.data.path}")
-    data = load_value_samples(cfg.data.path)
+    data = load_value_samples(DATA_DIR / cfg.data.path)
     model_config = resolve_model(cfg.model, input_dim=data.x.shape[1])
     validate_model_config(model_config)
     model = SparseNetwork(model_config)

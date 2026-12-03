@@ -30,10 +30,6 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-#: Dataset root. Datasets are referenced by bare filename everywhere else; this
-#: is the one place that name becomes a path (see :func:`load_value_samples`).
-DATA_DIR = Path(__file__).resolve().parents[1] / "rawdata" / "data"
-
 TensorSamples = tuple[torch.Tensor, torch.Tensor, torch.Tensor]
 
 
@@ -88,17 +84,13 @@ class ValueSamples:
 
 
 def load_value_samples(path: str | Path) -> ValueSamples:
-    """Load a ``.npy``/``.npz`` value-sample file.
-
-    ``path`` resolves under :data:`src.data.DATA_DIR`; an absolute ``path`` is
-    used unchanged (``DATA_DIR / abs`` returns ``abs``). This is the single place
-    data paths are resolved — callers pass a bare filename, not a built path.
+    """Load a ``.npy``/``.npz`` value-sample file at the supplied path.
 
     ``allow_pickle=True`` supports trusted legacy ``.npy`` files containing a
     dictionary. New project datasets use plain arrays in ``.npz`` files.
     """
-    raw = np.load(DATA_DIR / path, allow_pickle=True)
-    return _as_value_samples(raw)
+    with Path(path).open("rb") as source:
+        return _as_value_samples(np.load(source, allow_pickle=True))
 
 
 def _as_value_samples(raw: Any) -> ValueSamples:
@@ -120,8 +112,8 @@ def _as_value_samples(raw: Any) -> ValueSamples:
 
 
 def load_arrays(path: str | Path, *keys: str) -> dict[str, np.ndarray]:
-    """Named float64 arrays of an ``.npz`` file under DATA_DIR."""
-    with np.load(DATA_DIR / path) as source:
+    """Read named float64 arrays from the supplied ``.npz`` path."""
+    with np.load(path) as source:
         return {key: np.asarray(source[key], dtype=np.float64) for key in keys}
 
 

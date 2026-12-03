@@ -36,8 +36,14 @@ jobs:
           # drifts whenever GitHub repoints the image.
           python-version: "3.14"
 
-      - name: Install dependencies
-        run: uv sync --extra dev
+      - name: Fit with the base wheel
+        run: |
+          uv sync --locked --no-dev --no-editable
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/.venv/bin/python" -I "$GITHUB_WORKSPACE/.github/scripts/check_wheel.py"
+
+      - name: Install experiment and development dependencies
+        run: uv sync --locked --extra experiments
 
       # Hook environments are rebuilt from scratch otherwise, which costs more
       # than the lint itself.
@@ -49,15 +55,15 @@ jobs:
       # Single source of truth for lint: the same hooks that run locally,
       # so a --no-verify commit cannot bypass them.
       - name: Lint
-        run: uv run pre-commit run --all-files
+        run: uv run --no-sync pre-commit run --all-files
 
       - name: Test
-        run: uv run pytest -q --junitxml=report.xml
+        run: uv run --no-sync pytest -q --junitxml=report.xml
 
       - name: Build results comment
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
-        run: uv run python .github/scripts/pr_comment.py report.xml comment.md
+        run: uv run --no-sync python .github/scripts/pr_comment.py report.xml comment.md
 
       # Edits one comment in place rather than posting one per push.
       - name: Comment results on PR

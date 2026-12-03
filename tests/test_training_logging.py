@@ -54,14 +54,14 @@ def _train_with_logging(output_dir, settings):
         import sys
         from pathlib import Path
         import torch
-        import src.training as training
-        from src.config import resolve_model
-        from src.config.schema import TrainingConfig
-        from src.data import make_dataloader
-        from src.logging import configure_logging
-        from src.PDAP import PDAP
-        from src.config import make_penalty
-        from src.models import SparseNetwork
+        import nnforhjb.training as training
+        from nnforhjb.config import resolve_model
+        from nnforhjb.config.schema import TrainingConfig
+        from nnforhjb.data import make_dataloader
+        from nnforhjb.logging import configure_logging
+        from nnforhjb.PDAP import PDAP
+        from nnforhjb.config import make_penalty
+        from nnforhjb.models import SparseNetwork
 
         output_dir, settings = Path(sys.argv[1]), json.loads(sys.argv[2])
         configure_logging(log_file=output_dir / "training.jsonl")
