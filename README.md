@@ -1,8 +1,46 @@
-# Sparse neural networks for optimal feedback control
+# PDAP
 
 [![CI](https://github.com/KeWu5678/sparse-nn-hjb/actions/workflows/ci.yml/badge.svg)](https://github.com/KeWu5678/sparse-nn-hjb/actions/workflows/ci.yml)
 
-## The problem
+PDAP (primal–dual active point) fits a sparse shallow neural network from samples of a scalar function and its gradient. It selects and inserts neurons during fitting.
+
+## Fit a function from samples
+
+Install from this checkout with `python -m pip install .` or `uv sync --locked --no-dev`.
+The two direct runtime dependencies are NumPy and PyTorch.
+
+For example, fit $f(x)=x^2$ from four values and their derivatives.
+The input tensor has shape `(N, d)`, its scalar values have shape `(N, 1)`,
+and their gradients have shape `(N, d)`. Use the same floating-point dtype
+for the samples and the model. This example uses the model's default, `torch.float64`.
+
+```python
+import torch
+
+from pdap import PDAP
+from pdap.config import ModelConfig, TrainingConfig, make_penalty, resolve_model
+from pdap.data import make_dataloader
+from pdap.models import SparseNetwork
+from pdap.training import run_training
+
+torch.manual_seed(7)
+x = torch.arange(1, 5, dtype=torch.float64).reshape(-1, 1)
+samples = make_dataloader((x, x.square(), 2 * x))
+
+spec = resolve_model(ModelConfig(power=2, insertion="finite_step"), input_dim=1)
+net = SparseNetwork(spec)
+options = TrainingConfig(loop_order="insertion_first", insert_mode="sequential",
+                         num_of_initial_pts=5, lbfgs_steps=8, fit_outer_iterations=2)
+solver = PDAP(options, make_penalty(spec), net, samples, insertion=spec["insertion"])
+history = run_training(solver, num_iterations=1, display_every=0)
+value, gradient = history.restore(net)(x)
+```
+
+For file-backed data, call `pdap.data.load_value_samples(path)` with your own path,
+then pass the result to `make_dataloaders` for a train/validation split.
+An NPZ file stores `x` and `dv` as `(N, d)` arrays and `v` as a length-`N` array.
+
+## Case study in optimal feedback control
 
 Optimal feedback control has a classical answer: solve the
 Hamilton–Jacobi–Bellman equation for the value function $V(x)$, and read the
@@ -69,24 +107,6 @@ to start if that subtree already exists or the tracking server is unreachable.
 Runs are deterministic under a fixed seed — re-running a completed configuration reproduces its metrics to
 seven digits.
 
-## Install the fitting library
-
-From the checkout, run `uv sync --locked --no-dev` or `python -m pip install .`.
-The two direct runtime dependencies are NumPy and PyTorch. Import the library as
-`nnforhjb`.
-
-```python
-from nnforhjb.data import load_value_samples, make_dataloaders
-
-samples = load_value_samples("data/my_samples.npz")
-train, valid = make_dataloaders(samples)
-```
-
-The path belongs to the caller. The file contains `x` of shape `(N,d)`, `v`
-of shape `(N,)`, and `dv` of shape `(N,d)`. For in-memory arrays use
-`ValueSamples(x, v, dv)` from the same module. See the [complete fitting
-example](.github/scripts/check_wheel.py) for a fit from tensors through prediction.
-
 ## Reproduce the experiments
 
 The experiment setup installs the `experiments` extra for numerical solvers,
@@ -99,7 +119,7 @@ make sweep EXPERIMENT=log_penalty           # `make help` lists the presets
 ```
 
 Results appear in the dashboard at <http://127.0.0.1:5000>. The generator writes
-a new dated folder under `rawdata/data/`; point `conf/data/vdp.yaml` at it to
+a new dated folder under `rawdata/data/`; point `experiments/conf/data/vdp.yaml` at it to
 train on it.
 
 To run the test suite from a checkout, use `uv run --locked --extra experiments pytest`.
@@ -108,11 +128,11 @@ To run the test suite from a checkout, use `uv run --locked --extra experiments 
 
 | Path | Contents |
 | --- | --- |
-| `src/nnforhjb/` | Installable library for fitting and evaluating sparse networks |
+| `src/pdap/` | Installable library for fitting and evaluating sparse networks |
 | `benchmarks/` | Open-loop solvers and control problems for Van der Pol, pendulum, and Allen–Cahn |
-| `conf/` | Hydra configs — model families, datasets, evaluation, experiment sweeps |
 | `scripts/` | `train.py` entry point, dataset generators, `init.sh` |
-| `experiments/` | Current workflows, reference-data plotters, and local paper outputs |
+| `experiments/` | Shared Hydra presets (`conf/`), MLflow tracking, plots, and result tables |
+| [`studies/`](studies/README.md) | Numbered studies, reproduction instructions, and local paper outputs |
 | `tests/` | pytest suite, including golden-output solver tests |
 | `docs/` | Figures shown in this README |
 | `deploy/` | Containerized MLflow tracking server |
