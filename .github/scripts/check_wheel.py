@@ -5,13 +5,13 @@ from importlib.util import find_spec
 
 import torch
 
-from nnforhjb.config import ModelConfig, TrainingConfig, make_penalty, resolve_model
-from nnforhjb.data import make_dataloader
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import PDAP
-from nnforhjb.training import run_training
+from pdap import PDAP
+from pdap.config import ModelConfig, TrainingConfig, make_penalty, resolve_model
+from pdap.data import make_dataloader
+from pdap.models import SparseNetwork
+from pdap.training import run_training
 
-assert all(path.parts[0] != "benchmarks" for path in files("nnforhjb"))
+assert {path.parts[0] for path in files("pdap") if path.suffix == ".py"} == {"pdap"}
 for optional in ("hydra", "mlflow", "jupyter_core", "ipykernel", "pytest"):
     assert find_spec(optional) is None, f"Base installation unexpectedly includes {optional}"
 

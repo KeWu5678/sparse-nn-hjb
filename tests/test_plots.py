@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from nnforhjb.plots import (
+from experiments.plots import (
     plot_feedback_trace,
     plot_summary_frontier,
     plot_value_surface,

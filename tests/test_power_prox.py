@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from nnforhjb.models import FractionalPenalty, LogPenalty
+from pdap.models import FractionalPenalty, LogPenalty
 
 
 def _penalty(q: float):

@@ -9,18 +9,19 @@ from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
-from nnforhjb.config import (
+from experiments.config import ExperimentConfig
+from pdap import PDAP
+from pdap.config import (
     get_activation,
     make_penalty,
     resolve_model,
     validate_model_config,
     validate_optimizer_config,
 )
-from nnforhjb.config.schema import ExperimentConfig, ModelConfig, TrainingConfig
-from nnforhjb.data import load_value_samples
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import PDAP
-from nnforhjb.SSN import SSN
+from pdap.config.schema import ModelConfig, TrainingConfig
+from pdap.data import load_value_samples
+from pdap.models import SparseNetwork
+from pdap.ssn import SSN
 from scripts.paths import DATA_DIR
 
 # Must be registered before any compose() call below.
@@ -28,7 +29,7 @@ ConfigStore.instance().store(name="config_schema", node=ExperimentConfig)
 
 
 def test_model_groups() -> None:
-    with initialize(version_base=None, config_path="../conf"):
+    with initialize(version_base=None, config_path="../experiments/conf"):
         fs = compose(config_name="config", overrides=["+model=finite_step"])
         alg1 = compose(config_name="config", overrides=[
             "+model=profile",
@@ -48,7 +49,7 @@ def _compose_experiment(experiment: str, model: str, data: str):
 
     Experiments pin neither `model` nor `data`; both are sweep axes.
     """
-    with initialize(version_base=None, config_path="../conf"):
+    with initialize(version_base=None, config_path="../experiments/conf"):
         cfg = compose(
             config_name="config",
             overrides=[f"+experiment={experiment}", f"+model={model}", f"+data={data}"],
@@ -85,7 +86,7 @@ def test_curated_experiment_configs_compose() -> None:
 
 def test_experiments_sweep_both_datasets() -> None:
     """Every curated experiment carries the dataset as a sweep axis."""
-    with initialize(version_base=None, config_path="../conf"):
+    with initialize(version_base=None, config_path="../experiments/conf"):
         for experiment in (
             "log_penalty",
             "frac_exp_penalty",
@@ -103,7 +104,7 @@ def test_experiments_sweep_both_datasets() -> None:
 
 def test_config_builds_trainer_and_model() -> None:
     """The trainer and sole network read their respective configuration."""
-    with initialize(version_base=None, config_path="../conf"):
+    with initialize(version_base=None, config_path="../experiments/conf"):
         cfg = compose(config_name="config", overrides=["model.gamma=0.5", "env.verbose=false"])
 
     raw_model = OmegaConf.to_container(cfg.model, resolve=True)
@@ -142,7 +143,7 @@ def test_config_builds_trainer_and_model() -> None:
 
 def test_construct_network_from_loaded_dataset() -> None:
     """Loading the configured dataset and building the model gives input_dim=2."""
-    with initialize(version_base=None, config_path="../conf"):
+    with initialize(version_base=None, config_path="../experiments/conf"):
         cfg = compose(config_name="config", overrides=["env.verbose=false"])
     if not (DATA_DIR / cfg.data.path).exists():
         pytest.skip(f"dataset not present (rawdata/ is gitignored): {cfg.data.path}")
@@ -268,7 +269,7 @@ def test_an_invalid_iteration_budget_is_rejected(iterations):
 
 @pytest.mark.parametrize("activation,order", [("leaky_relu", None), ("gelu_squared", 2.01)])
 def test_log_penalty_preset_supports_both_formulations(activation, order):
-    with initialize(version_base=None, config_path="../conf"):
+    with initialize(version_base=None, config_path="../experiments/conf"):
         cfg = compose(config_name="config", overrides=[
             "+experiment=log_penalty", "+model=profile", f"model.activation={activation}",
         ])

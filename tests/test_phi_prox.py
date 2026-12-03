@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from nnforhjb.models import LogPenalty
+from pdap.models import LogPenalty
 
 
 def phi_prox(v: float, lambda_: float, gamma: float) -> float:

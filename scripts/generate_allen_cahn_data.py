@@ -30,7 +30,7 @@ from benchmarks.collocation import (
     SampleFailure,
 )
 from benchmarks.sampling import sobol_initial_states
-from nnforhjb.data import file_sha256
+from pdap.data import file_sha256
 from scripts.paths import DATA_DIR
 
 
@@ -76,7 +76,7 @@ def _parse_args(argv):
 
 
 def _generation_metadata(problem, config, args) -> dict:
-    sources = [Path(__file__), ROOT / "src/nnforhjb/data.py",
+    sources = [Path(__file__), ROOT / "src/pdap/data.py",
                ROOT / "benchmarks/collocation.py", ROOT / "benchmarks/sampling.py",
                *sorted((ROOT / "benchmarks/allen_cahn").glob("*.py"))]
     return {

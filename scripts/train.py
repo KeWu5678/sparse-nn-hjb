@@ -42,36 +42,36 @@ from omegaconf import DictConfig, ListConfig, OmegaConf
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from nnforhjb.config import (
+from benchmarks.region_eval import region_metrics
+from experiments.config import ExperimentConfig
+from experiments.logging import configure_logging
+from experiments.tracking import git_tags, log_config, log_fit, require_tracking_store
+from pdap import PDAP, History
+from pdap.config import (
     make_penalty,
     resolve_model,
     validate_model_config,
     validate_optimizer_config,
 )
-from nnforhjb.config.schema import ExperimentConfig
-from nnforhjb.data import (
+from pdap.data import (
     file_sha256,
     load_arrays,
     load_value_samples,
     make_dataloaders,
     normalize_value_samples,
 )
-from nnforhjb.eval import region_metrics
-from nnforhjb.logging import configure_logging
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import PDAP, History
-from nnforhjb.tracking import git_tags, log_config, log_fit, require_tracking_store
-from nnforhjb.training import run_training
+from pdap.models import SparseNetwork
+from pdap.training import run_training
 from scripts.paths import DATA_DIR
 
 logger = structlog.get_logger(__name__)
 
-# `conf/config.yaml` pulls in `config_schema` via its defaults list, so the typed
+# `experiments/conf/config.yaml` pulls in `config_schema` via its defaults list, so the typed
 # base must be in the ConfigStore before @hydra.main composes below.
 ConfigStore.instance().store(name="config_schema", node=ExperimentConfig)
 
 
-@hydra.main(version_base=None, config_path="../conf", config_name="config")
+@hydra.main(version_base=None, config_path="../experiments/conf", config_name="config")
 def main(cfg: DictConfig) -> None:
     # This setup owns job logging; Hydra supplies each run's output directory.
     # `env.verbose` controls stderr, and `env.log_file` overrides the JSONL path.
@@ -156,7 +156,7 @@ def _evaluate_regions(cfg: DictConfig, model_config: dict, history: History, sam
     """Regional errors of the selected checkpoint, when ``eval.kind=region_split``.
 
     The default ``global`` evaluation adds nothing. ``region_split`` (pendulum,
-    via conf/data/pendulum.yaml) scores the switching tube and the rest on the
+    via experiments/conf/data/pendulum.yaml) scores the switching tube and the rest on the
     region-evaluation pool and, with a distance cache, the dataset's
     distance-binned error profile.
     """
@@ -216,7 +216,7 @@ def hydra_choice_params(hydra_cfg) -> dict[str, str]:
 def provenance_tags(cfg: DictConfig) -> dict[str, str]:
     """What a later reader needs to trust the stored results.
 
-    Hashes of the files training and evaluation read; ``nnforhjb.results`` refuses a
+    Hashes of the files training and evaluation read; ``experiments.results`` refuses a
     dataset whose bytes changed.
     """
     tags = {"data_sha256": file_sha256(DATA_DIR / cfg.data.path)}

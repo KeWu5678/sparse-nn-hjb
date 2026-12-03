@@ -5,15 +5,15 @@ import numpy as np
 import pytest
 import torch
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.data import ValueSampleNormalizer, make_dataloader
-from nnforhjb.eval import evaluate_checkpoint, relative_errors
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP.history import History
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.data import ValueSampleNormalizer, make_dataloader
+from pdap.eval import evaluate_checkpoint, relative_errors
+from pdap.models import SparseNetwork
+from pdap.solver.history import History
 
 
 def _round_trip(history: History) -> History:
-    """Save and load a History the way ``nnforhjb.tracking`` and ``nnforhjb.results`` do."""
+    """Save and load a History the way ``experiments.tracking`` and ``experiments.results`` do."""
     buffer = io.BytesIO()
     torch.save(history.to_dict(), buffer)
     buffer.seek(0)

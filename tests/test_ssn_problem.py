@@ -4,7 +4,7 @@ import pytest
 import torch
 from ssn_test_problem import closure_for, correction_optimizer, synthetic_correction
 
-from nnforhjb.SSN import SSN
+from pdap.ssn import SSN
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])

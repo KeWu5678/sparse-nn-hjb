@@ -4,7 +4,7 @@ import pytest
 import torch
 from ssn_test_problem import closure_for, synthetic_correction
 
-from nnforhjb.SSN import SSN
+from pdap.ssn import SSN
 
 
 def _make_optimizer(method="levenberg_marquardt", *, curvature=1.0, **options):

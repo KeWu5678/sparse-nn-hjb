@@ -1,7 +1,7 @@
 [project]
-name = "nnforhjb"
+name = "pdap"
 version = "0.1.0"
-description = "Sparse neural network training for Hamilton-Jacobi-Bellman equations"
+description = "Primal-dual active point methods for fitting sparse shallow neural networks"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.2",
@@ -36,7 +36,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["nnforhjb", "nnforhjb.*"]
+include = ["pdap", "pdap.*"]
 namespaces = false
 
 [tool.pytest.ini_options]
@@ -57,11 +57,10 @@ select = ["E4", "E7", "E9", "F", "B", "I"]
 ignore = ["E702", "B905", "B023", "E741", "E731"]
 # Experiment/investigation scripts import after sys.path/mpl.use setup.
 [tool.ruff.lint.per-file-ignores]
-"experiments/**" = ["E402", "F841"]
+"experiments/plots.py" = ["E402"]
+"studies/**" = ["E402", "F841"]
 "scripts/**" = ["E402"]
 # One-off throwaway diagnostics; keep import-order churn out of them.
 "scripts/investigation/**" = ["I001"]
 # Theory-check scripts are dense derivation one-liners; only hard errors.
 "docs/**" = ["E4", "E7", "I001", "B007", "F841"]
-# mpl.use("Agg") must precede the pyplot import.
-"src/nnforhjb/plots.py" = ["E402"]

@@ -74,16 +74,16 @@ docs/*
 vault/
 
 # ---- Untracked locally: analysis scripts and experiment artifacts ----
-experiments/**/analysis.py
+studies/**/analysis.py
 # The retired additive-moment study remains available from Git history; local
 # copies may be kept for comparison without being part of the current version.
-experiments/*/moment_penalty/
-experiments/moment_refinement_common.py
-experiments/moment_followup_common.py
-experiments/*/paper_log_penalty/
-experiments/*/paper_frac_exp_penalty/
-experiments/03_high_dimensional/*/
-experiments/algorithm2_rho_pilot.md
+studies/*/moment_penalty/
+studies/moment_refinement_common.py
+studies/moment_followup_common.py
+studies/*/paper_log_penalty/
+studies/*/paper_frac_exp_penalty/
+studies/03_high_dimensional/*/
+studies/algorithm2_rho_pilot.md
 scripts/paper/
 tests/test_paper_artifact_preflight.py
 

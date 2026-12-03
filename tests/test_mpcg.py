@@ -5,7 +5,7 @@ import math
 import pytest
 import torch
 
-from nnforhjb.SSN.mpcg import MPCG
+from pdap.ssn.mpcg import MPCG
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
