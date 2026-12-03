@@ -20,7 +20,7 @@ from ..models import SparseNetwork
 class History:
     """One row of metrics per checkpoint, with its atoms and solver diagnostics.
 
-    ``rows[i]`` holds the ``src.metrics`` checkpoint metrics of checkpoint i and
+    ``rows[i]`` holds the ``nnforhjb.metrics`` checkpoint metrics of checkpoint i and
     ``states[i]`` its atoms (``inner_weight``, ``inner_bias``, ``c``).
     ``diagnostics[i]`` describes the search that produced the support: in
     correction-first order, the preceding insertion (initialization for row 0).

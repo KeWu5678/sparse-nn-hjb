@@ -4,8 +4,8 @@ import pytest
 import torch
 from ssn_test_problem import closure_for, synthetic_correction
 
-from src.PDAP.ssn_refine import ssn_refine_outerweights
-from src.SSN import SSN
+from nnforhjb.PDAP.ssn_refine import ssn_refine_outerweights
+from nnforhjb.SSN import SSN
 
 
 @pytest.mark.parametrize("iterations", [0, 1, 4])

@@ -1,7 +1,7 @@
 """Find saved fits and evaluate the original-scale value function.
 
 An MLflow run owns the configuration, checkpoint History and data transform of
-a fit (``src.tracking`` records them). This module lists and restores runs; it
+a fit (``nnforhjb.tracking`` records them). This module lists and restores runs; it
 does not select experiments, change the objective, or write artifacts.
 """
 
@@ -19,7 +19,7 @@ import numpy as np
 import torch
 
 from .config import resolve_model
-from .data import DATA_DIR, ValueSampleNormalizer, file_sha256
+from .data import ValueSampleNormalizer, file_sha256
 from .eval import physical_prediction
 from .models import SparseNetwork
 from .PDAP import History
@@ -81,7 +81,7 @@ def _summarize(client: mlflow.MlflowClient, run) -> RunSummary:
 class SavedRun:
     """A finished MLflow run's fit, restored at its selected checkpoint.
 
-    ``metrics`` are the values recorded at training time (``src.metrics``);
+    ``metrics`` are the values recorded at training time (``nnforhjb.metrics``);
     the History holds every checkpoint's metrics and atoms.
     """
 
@@ -97,11 +97,13 @@ class SavedRun:
         return self.history.best_iteration
 
 
-def load_mlflow_run(run_id: str) -> SavedRun:
+def load_mlflow_run(run_id: str, *, data_dir: str | Path = "rawdata/data") -> SavedRun:
     """Restore a finished MLflow run's selected checkpoint and data transform.
 
     The run is read from the store named by ``MLFLOW_TRACKING_URI``. Its dataset
-    must still have the bytes it was trained on.
+    must still have the bytes it was trained on. Relative dataset paths in run
+    records resolve under ``data_dir``, which defaults to ``rawdata/data`` in the
+    caller's current directory.
     """
     run = mlflow.MlflowClient().get_run(run_id)
     if run.info.status != "FINISHED":
@@ -115,7 +117,7 @@ def load_mlflow_run(run_id: str) -> SavedRun:
                       if transform.is_file() else None)
     if config["data"]["normalize"] != (normalizer is not None):
         raise ValueError(f"normalization artifact contradicts data.normalize: MLflow run {run_id}")
-    if file_sha256(DATA_DIR / config["data"]["path"]) != run.data.tags["data_sha256"]:
+    if file_sha256(Path(data_dir) / config["data"]["path"]) != run.data.tags["data_sha256"]:
         raise ValueError(f"dataset differs from the bytes used for training: MLflow run {run_id}")
     return SavedRun(run_id, config, dict(run.data.metrics), history,
                     _network(config, history), normalizer)

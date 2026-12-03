@@ -31,7 +31,7 @@ from shapely.affinity import translate
 from shapely.geometry import LineString, MultiLineString, MultiPoint, Point, Polygon
 from shapely.prepared import prep
 
-from src.OpenLoop.pendulum.trajectories import PmpTrajectory
+from benchmarks.pendulum.trajectories import PmpTrajectory
 
 TWO_PI = 2.0 * np.pi
 

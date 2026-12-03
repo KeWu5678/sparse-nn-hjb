@@ -3,10 +3,10 @@
 import pytest
 import torch
 
-from src.config import get_activation, make_penalty, resolve_model, validate_model_config
-from src.config.schema import ExperimentConfig
-from src.models import SparseNetwork
-from src.PDAP import PDAP
+from nnforhjb.config import get_activation, make_penalty, resolve_model, validate_model_config
+from nnforhjb.config.schema import ExperimentConfig
+from nnforhjb.models import SparseNetwork
+from nnforhjb.PDAP import PDAP
 
 
 def _atoms(n=4, d=2):

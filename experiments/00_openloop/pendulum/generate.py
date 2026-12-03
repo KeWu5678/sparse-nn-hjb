@@ -2,7 +2,7 @@
 """Generate the pendulum swing-up open-loop value-data figures.
 
 Visualises the open-loop training data only — the backward-PMP value samples and
-the switching-set geometry they trace out (``src/OpenLoop/pendulum``), no learned
+the switching-set geometry they trace out (``benchmarks/pendulum``), no learned
 model. Produces only the three reference-data panels included in paper_0805.tex.
 Titles are intentionally omitted; see ``README.md`` for what each figure is:
 
@@ -17,7 +17,7 @@ spirals. The surface is built from the configured training set: the value functi
 interpolated once (denser), then tiled by 2*pi across [-8, 8] — a seamless evaluation of the
 same periodic V (no per-grid seam artifact).
 
-Run: ``uv run python experiments/00_openloop/pendulum/generate.py`` from the repo root,
+Run: ``uv run --extra experiments python experiments/00_openloop/pendulum/generate.py`` from the repo root,
 or ``make openloop``.
 """
 from __future__ import annotations
@@ -45,18 +45,18 @@ from scipy.interpolate import (  # noqa: E402
 )
 from scipy.spatial import cKDTree  # noqa: E402
 
-from src.data import DATA_DIR  # noqa: E402
-from src.OpenLoop.pendulum.nonsmooth import (  # noqa: E402
+from benchmarks.pendulum.nonsmooth import (  # noqa: E402
     NonsmoothCurve,
     restrict_trajectory_to_curve,
 )
-from src.plots import (
+from nnforhjb.plots import (
     plot_pendulum_reference_scatter,
     plot_pendulum_reference_surface,
     plot_periodic_regions,
     save_figure,
 )
-from src.plotstyle import apply_publication_style as _apply_publication_style
+from nnforhjb.plotstyle import apply_publication_style as _apply_publication_style
+from scripts.paths import DATA_DIR  # noqa: E402
 
 # Resolve the wired pendulum dataset from the Hydra config so these figures always
 # track whatever conf/data/pendulum.yaml points at.

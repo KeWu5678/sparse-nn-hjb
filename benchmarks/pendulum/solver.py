@@ -12,19 +12,19 @@ from uuid import uuid4
 
 import numpy as np
 
-from src.data import ValueSamples
-from src.OpenLoop.pendulum.nonsmooth import (
+from benchmarks.pendulum.nonsmooth import (
     NonsmoothCurve,
     compute_nonsmooth_curve,
     restrict_trajectory_to_curve,
 )
-from src.OpenLoop.pendulum.problem import PendulumSwingUpProblem
-from src.OpenLoop.pendulum.trajectories import (
+from benchmarks.pendulum.problem import PendulumSwingUpProblem
+from benchmarks.pendulum.trajectories import (
     PmpTrajectory,
     adaptive_boundary_angles,
     integrate_pmp_trajectory,
     uniform_boundary_angles,
 )
+from nnforhjb.data import ValueSamples
 
 
 @dataclass(frozen=True)

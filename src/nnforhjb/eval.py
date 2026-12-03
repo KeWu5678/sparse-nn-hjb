@@ -1,4 +1,4 @@
-"""Evaluate a network against value samples under the names in ``src.metrics``.
+"""Evaluate a network against value samples under the names in ``nnforhjb.metrics``.
 
 ``evaluate_checkpoint`` measures each recorded checkpoint of a run;
 ``region_metrics`` scores the selected checkpoint on the region-evaluation

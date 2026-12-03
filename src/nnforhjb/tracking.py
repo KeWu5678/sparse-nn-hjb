@@ -2,9 +2,9 @@
 
 ``scripts/train.py`` opens one MLflow run per job; these helpers translate the
 project's configuration and fitted History into MLflow params, tags, metrics
-and artifacts. Only names in ``src.metrics.CATALOG`` and their traces are
+and artifacts. Only names in ``nnforhjb.metrics.CATALOG`` and their traces are
 recorded as metrics.
-``src.results.load_mlflow_run`` reads them back.
+``nnforhjb.results.load_mlflow_run`` reads them back.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ def log_fit(
     metrics = {**history.summary(), **(extra or {})}
     traced = {key for row in history.rows for key in row}
     if unknown := sorted((set(metrics) | traced) - set(CATALOG)):
-        raise ValueError(f"metrics missing from src.metrics.CATALOG: {unknown}")
+        raise ValueError(f"metrics missing from nnforhjb.metrics.CATALOG: {unknown}")
     mlflow.log_metrics({key: float(value) for key, value in metrics.items()})
     log_traces(mlflow.active_run().info.run_id, history.rows)
     if history.stop_reason is not None:

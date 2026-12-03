@@ -13,13 +13,18 @@ import structlog
 import torch
 from omegaconf import OmegaConf
 
-from src.config.schema import ExperimentConfig
-from src.data import ValueSampleNormalizer, ValueSamples, split_value_samples
-from src.eval import distance_binned_error, region_metrics, region_split_errors, relative_errors
-from src.metrics import CATALOG, TRACE_PREFIX
-from src.PDAP import History
-from src.results import load_mlflow_run
-from src.tracking import git_tags, log_fit
+from nnforhjb.config.schema import ExperimentConfig
+from nnforhjb.data import ValueSampleNormalizer, ValueSamples, split_value_samples
+from nnforhjb.eval import (
+    distance_binned_error,
+    region_metrics,
+    region_split_errors,
+    relative_errors,
+)
+from nnforhjb.metrics import CATALOG, TRACE_PREFIX
+from nnforhjb.PDAP import History
+from nnforhjb.results import load_mlflow_run
+from nnforhjb.tracking import git_tags, log_fit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

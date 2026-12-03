@@ -8,9 +8,9 @@ import math
 import pytest
 import torch
 
-import src.PDAP.insertion as insertion
-from src.config import make_penalty, resolve_model, validate_model_config
-from src.models import SparseNetwork
+import nnforhjb.PDAP.insertion as insertion
+from nnforhjb.config import make_penalty, resolve_model, validate_model_config
+from nnforhjb.models import SparseNetwork
 
 
 def _inputs():

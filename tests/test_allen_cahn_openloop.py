@@ -5,8 +5,8 @@ import pytest
 from scipy.integrate import solve_ivp
 from scipy.interpolate import CubicSpline
 
-from src.OpenLoop.allen_cahn import AllenCahnProblem
-from src.OpenLoop.collocation import CollocationConfig, CollocationSolver
+from benchmarks.allen_cahn import AllenCahnProblem
+from benchmarks.collocation import CollocationConfig, CollocationSolver
 
 
 @pytest.mark.parametrize("dimension", [6, 10])

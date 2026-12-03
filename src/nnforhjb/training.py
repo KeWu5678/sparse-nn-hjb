@@ -8,13 +8,13 @@ RSS of this process, including earlier work, not a peak attributable to PDAP.
 
 from __future__ import annotations
 
+import logging
 import resource
 import sys
 from collections.abc import Callable
 from functools import partial
 from time import perf_counter
 
-import structlog
 from torch.utils.data import DataLoader
 
 from .data import ValueSampleNormalizer
@@ -22,7 +22,7 @@ from .eval import evaluate_checkpoint
 from .models import Penalty, SparseNetwork
 from .PDAP import PDAP, History
 
-logger = structlog.get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 _COUNTERS = {
     "searches": "total_insertion_searches",
@@ -93,10 +93,15 @@ def run_training(
     history.run["process_peak_rss_bytes"] = _process_peak_rss_bytes()
     best = history.rows[history.best_iteration]
     logger.info(
-        "training_finished", stop_reason=history.stop_reason,
-        checkpoints=len(history.rows), best_iteration=history.best_iteration,
-        objective_train=best["objective_train"], neurons=best["neurons"],
-        final_neurons=network.n_neurons,
+        "training_finished",
+        extra={
+            "stop_reason": history.stop_reason,
+            "checkpoints": len(history.rows),
+            "best_iteration": history.best_iteration,
+            "objective_train": best["objective_train"],
+            "neurons": best["neurons"],
+            "final_neurons": network.n_neurons,
+        },
     )
     return history
 
@@ -131,9 +136,15 @@ def _record(
     checkpoint = len(history.rows) - 1
     if display_every > 0 and checkpoint % display_every == 0:
         logger.info(
-            "training_progress", checkpoint=checkpoint, neurons=row["neurons"],
-            objective_train=row["objective_train"], objective_val=row["objective_val"],
-            rel_l2_val=row["rel_l2_val"], rel_h1_val=row["rel_h1_val"],
+            "training_progress",
+            extra={
+                "checkpoint": checkpoint,
+                "neurons": row["neurons"],
+                "objective_train": row["objective_train"],
+                "objective_val": row["objective_val"],
+                "rel_l2_val": row["rel_l2_val"],
+                "rel_h1_val": row["rel_h1_val"],
+            },
         )
 
 

@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-from src.PDAP import History
-from src.results import find_runs, load_mlflow_run, predict_physical, value_surface_grid
+from nnforhjb.PDAP import History
+from nnforhjb.results import find_runs, load_mlflow_run, predict_physical, value_surface_grid
 
 
 def _atoms(c: float) -> dict[str, torch.Tensor]:
@@ -46,7 +46,7 @@ def example(tmp_path):
 
 @pytest.fixture
 def record(tracking_store, example, tmp_path):
-    """Record ``example`` as an MLflow run laid out as ``src.tracking`` writes one."""
+    """Record ``example`` as an MLflow run laid out as ``nnforhjb.tracking`` writes one."""
     def record(status="FINISHED", experiment="run") -> str:
         found = tracking_store.get_experiment_by_name(experiment)
         experiment_id = found.experiment_id if found else tracking_store.create_experiment(
@@ -76,6 +76,12 @@ def test_loading_rejects_dataset_changed_since_training(example, record):
     np.savez(data_path, **arrays)
     with pytest.raises(ValueError, match="dataset differs"):
         load_mlflow_run(run_id)
+
+
+def test_load_run_with_relative_dataset_in_caller_directory(example, record, tmp_path):
+    example["config"]["data"]["path"] = "data.npz"
+    run = load_mlflow_run(record(), data_dir=tmp_path)
+    assert run.iteration == 1
 
 
 def test_only_finished_runs_load(record):

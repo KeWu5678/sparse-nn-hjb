@@ -14,10 +14,11 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.data import DATA_DIR, file_sha256
-from src.OpenLoop.collocation import CollocationConfig, CollocationSolution, CollocationSolver
-from src.OpenLoop.sampling import grid_initial_states
-from src.OpenLoop.vdp import VdpOptimalControlProblem
+from benchmarks.collocation import CollocationConfig, CollocationSolution, CollocationSolver
+from benchmarks.sampling import grid_initial_states
+from benchmarks.vdp import VdpOptimalControlProblem
+from nnforhjb.data import file_sha256
+from scripts.paths import DATA_DIR
 
 
 def main() -> None:
@@ -67,8 +68,8 @@ def save_dataset(
         ],
         "generator_sha256": {
             str(path.relative_to(ROOT)): file_sha256(path)
-            for path in (Path(__file__), ROOT / "src/data.py", ROOT / "src/OpenLoop/collocation.py",
-                         ROOT / "src/OpenLoop/sampling.py", ROOT / "src/OpenLoop/vdp/problem.py")
+            for path in (Path(__file__), ROOT / "src/nnforhjb/data.py", ROOT / "benchmarks/collocation.py",
+                         ROOT / "benchmarks/sampling.py", ROOT / "benchmarks/vdp/problem.py")
         },
     }
     meta_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.data import load_value_samples
-from src.OpenLoop.collocation import CollocationConfig, CollocationSolver
-from src.OpenLoop.vdp import VdpOptimalControlProblem
+from benchmarks.collocation import CollocationConfig, CollocationSolver
+from benchmarks.vdp import VdpOptimalControlProblem
+from nnforhjb.data import load_value_samples
 
 ROOT = Path(__file__).resolve().parents[1]
 # Tight settings for checking labels against independent finite differences.

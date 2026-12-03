@@ -39,14 +39,14 @@ class ModelConfig:
     ``"signed"``. ``insertion`` selects profile or finite-step insertion.
     ``activation`` is a registry name resolved to a callable at build time; its
     sphere geometry is bundled with the activation in the registry (see
-    ``src.config.activations``), not configured here.
+    ``nnforhjb.config.activations``), not configured here.
     """
 
     # identity
     kind: str = "signed"          # the only active model family
     insertion: str = "profile"    # "profile" | "finite_step"
     # structure
-    activation: str = "relu"      # name resolved via src.config.activations
+    activation: str = "relu"      # name resolved via nnforhjb.config.activations
     # Closed-form coefficient correction is implemented for powers 1, 2, and 3.
     power: float = 1.0
     # (w1, w2) = (value loss weight, gradient loss weight); l2 = (1, 0), h1 = (1, 1)
@@ -117,7 +117,7 @@ class TrainingConfig:
     #                  theorem; requires growth data for the activation, and falls
     #                  back to the clamp when the activation declares none.
     radial_cap: str = "fixed"
-    # SSN solver (src/SSN/optimizer.py defaults + the hardcoded iterations=20)
+    # SSN solver (src/nnforhjb/SSN/optimizer.py defaults + the hardcoded iterations=20)
     method: str = "levenberg_marquardt"   # "levenberg_marquardt" | "steihaug_cg"
     max_ls_iter: int = 500
     tolerance_ls: float = 1.0 + 1e-8
@@ -125,7 +125,7 @@ class TrainingConfig:
     sigmamax: float = 10.0
     fit_outer_iterations: int = 20
     display_every: int = 2  # Log checkpoint indices 0, N, 2N; <=0 disables periodic progress.
-    # insertion numeric constants (src/PDAP/insertion.py)
+    # insertion numeric constants (src/nnforhjb/PDAP/insertion.py)
     # Candidate-to-candidate deduplication: Algorithm 1 uses absolute Euclidean
     # distance in omega=(a,b); sphere searches use cosine-similarity gap.  The
     # much tighter Algorithm 2 check against the existing support is internal.
@@ -138,12 +138,10 @@ class TrainingConfig:
 class DataConfig:
     """The data source: a key-based ``.npy`` or ``.npz`` with ``x``, ``v``, ``dv``.
 
-    ``path`` is a bare filename under ``DATA_DIR`` (see ``src.data``); absolute
-    paths are allowed. Resolution happens in ``src.data.load_value_samples``.
-    The default points at the existing legacy VDP ``.npy``; new OpenLoop
-    generators save ``.npz`` files with the same keys.
+    The experiment runner resolves relative paths under ``rawdata/data``.
+    Absolute paths select datasets elsewhere.
     ``train_fraction`` is the train/validation split applied in
-    ``src.data.split_value_samples`` (first fraction trains, rest validates).
+    ``nnforhjb.data.split_value_samples`` (first fraction trains, rest validates).
     ``normalize`` applies max-abs scaling (with chain-rule gradient transform);
     data loading / normalization / splitting happen in the run script (see
     ``scripts/train.py``), not the trainer.

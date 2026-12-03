@@ -4,8 +4,19 @@ import numpy as np
 import pytest
 import torch
 
-from src.data import ValueSampleNormalizer, load_value_samples
-from src.tables import format_table
+from nnforhjb.data import ValueSampleNormalizer, ValueSamples, load_arrays, load_value_samples
+from nnforhjb.tables import format_table
+
+
+def test_readers_accept_a_path_relative_to_the_caller(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    samples = ValueSamples(x=[[1.0, 2.0]], v=[3.0], dv=[[4.0, 5.0]])
+    path = samples.save_npz("local/training.npz")
+
+    loaded = load_value_samples(path)
+    np.testing.assert_array_equal(loaded.x, samples.x)
+    np.testing.assert_array_equal(loaded.dv, samples.dv)
+    np.testing.assert_array_equal(load_arrays(path, "v")["v"], samples.v)
 
 
 def test_load_value_samples_accepts_structured_npy(tmp_path):

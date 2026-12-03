@@ -251,7 +251,7 @@ def _run_logging(output_dir, source):
         import sys
         from pathlib import Path
         import structlog
-        from src.logging import configure_logging
+        from nnforhjb.logging import configure_logging
         output_dir = Path(sys.argv[1])
     """
     return subprocess.run(

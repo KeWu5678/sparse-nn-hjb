@@ -2,13 +2,13 @@
 """Generate the Van der Pol open-loop value-data figures.
 
 Visualises the open-loop training data only — the value/gradient samples produced
-by the finite-horizon PMP solver (``src/OpenLoop/vdp``), no learned model.
+by the finite-horizon PMP solver (``benchmarks/vdp``), no learned model.
 Two manuscript figures (titles intentionally omitted; see ``README.md``):
 
     paper/plot/v.png   3D scatter of the (x, V) samples
     paper/plot/dv.png  state-plane scatter colored by V with ∇V arrows
 
-Run: ``uv run python experiments/00_openloop/vdp/generate.py`` from the repo root,
+Run: ``uv run --extra experiments python experiments/00_openloop/vdp/generate.py`` from the repo root,
 or ``make openloop``.
 """
 from __future__ import annotations
@@ -27,13 +27,14 @@ if str(REPO_ROOT) not in sys.path:
 import matplotlib as mpl
 
 mpl.use("Agg")
-from src.data import DATA_DIR, load_value_samples  # noqa: E402
-from src.plots import (  # noqa: E402
+from nnforhjb.data import load_value_samples  # noqa: E402
+from nnforhjb.plots import (  # noqa: E402
     plot_value_scatter3d,
     plot_vdp_value_with_gradient_arrows2d,
     save_figure,
     style_vdp_reference_axes,
 )
+from scripts.paths import DATA_DIR  # noqa: E402
 
 _CFG = yaml.safe_load((REPO_ROOT / "conf/data/vdp.yaml").read_text())
 DATA = DATA_DIR / _CFG["data"]["path"]

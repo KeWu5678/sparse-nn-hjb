@@ -3,9 +3,9 @@
 import pytest
 import torch
 
-from src.config import make_penalty, resolve_model
-from src.models import FractionalPenalty, LogPenalty
-from src.models.penalty import _ddphi, _dphi, _phi
+from nnforhjb.config import make_penalty, resolve_model
+from nnforhjb.models import FractionalPenalty, LogPenalty
+from nnforhjb.models.penalty import _ddphi, _dphi, _phi
 
 
 def _penalty(alpha: float, gamma: float, q: float):

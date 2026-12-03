@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from src.OpenLoop.allen_cahn import AllenCahnProblem
-from src.OpenLoop.collocation import (
+from benchmarks.allen_cahn import AllenCahnProblem
+from benchmarks.collocation import (
     BatchError,
     CollocationConfig,
     CollocationSolver,
