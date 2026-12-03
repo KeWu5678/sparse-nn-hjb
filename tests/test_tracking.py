@@ -201,13 +201,14 @@ def test_empty_region_logs_null_without_changing_saved_metrics(
     dataset = tmp_path / "samples.npz"
     x = np.arange(1.0, 5.0).reshape(-1, 1)
     np.savez(dataset, x=x, v=x**2, dv=2*x, distance=np.full(len(x), distance))
+    monkeypatch.setattr(train, "DATA_DIR", tmp_path)
     cfg = OmegaConf.structured(ExperimentConfig())
-    cfg.data.path = str(dataset)
+    cfg.data.path = dataset.name
     cfg.training.loop_order = "insertion_first"
     cfg.training.num_iterations = 0
     cfg.env.verbose = False
     cfg.eval.kind = "region_split"
-    cfg.eval.eval_pool = cfg.eval.distance_cache = str(dataset)
+    cfg.eval.eval_pool = cfg.eval.distance_cache = dataset.name
     with _isolated_logging():
         train.main.__wrapped__(cfg)
 
