@@ -28,8 +28,8 @@ changing the state/control weighting. States are cell values in spatial order.
 From the repository root:
 
 ```sh
-uv run --extra experiments python scripts/generate_allen_cahn_data.py --dimension 6 --samples 2048 --workers 4 --tag 20261012
-uv run --extra experiments python scripts/generate_allen_cahn_data.py --dimension 10 --samples 2048 --workers 4 --tag 20261012
+uv run --no-dev --extra experiments python scripts/generate_allen_cahn_data.py --dimension 6 --samples 2048 --workers 4 --tag 20261012
+uv run --no-dev --extra experiments python scripts/generate_allen_cahn_data.py --dimension 10 --samples 2048 --workers 4 --tag 20261012
 ```
 
 Each produces `rawdata/data/AllenCahn<d>_20261012/value_samples.npz`, containing

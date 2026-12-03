@@ -8,7 +8,7 @@ Two manuscript figures (titles intentionally omitted; see ``README.md``):
     paper/plot/v.png   3D scatter of the (x, V) samples
     paper/plot/dv.png  state-plane scatter colored by V with ∇V arrows
 
-Run: ``uv run --extra experiments python experiments/00_openloop/vdp/generate.py`` from the repo root,
+Run: ``uv run --no-dev --extra experiments python experiments/00_openloop/vdp/generate.py`` from the repo root,
 or ``make openloop``.
 """
 from __future__ import annotations

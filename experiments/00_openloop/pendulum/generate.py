@@ -17,7 +17,7 @@ spirals. The surface is built from the configured training set: the value functi
 interpolated once (denser), then tiled by 2*pi across [-8, 8] — a seamless evaluation of the
 same periodic V (no per-grid seam artifact).
 
-Run: ``uv run --extra experiments python experiments/00_openloop/pendulum/generate.py`` from the repo root,
+Run: ``uv run --no-dev --extra experiments python experiments/00_openloop/pendulum/generate.py`` from the repo root,
 or ``make openloop``.
 """
 from __future__ import annotations

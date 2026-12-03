@@ -71,8 +71,9 @@ seven digits.
 
 ## Install the fitting library
 
-From the checkout, run `python -m pip install .`. The two direct runtime
-dependencies are NumPy and PyTorch. Import the library as `nnforhjb`.
+From the checkout, run `uv sync --locked --no-dev` or `python -m pip install .`.
+The two direct runtime dependencies are NumPy and PyTorch. Import the library as
+`nnforhjb`.
 
 ```python
 from nnforhjb.data import load_value_samples, make_dataloaders
@@ -93,7 +94,7 @@ plotting, Hydra sweeps, and MLflow tracking. The benchmark code lives in the che
 
 ```bash
 scripts/init.sh                             # Python environment + local MLflow server (Docker)
-uv run --extra experiments python scripts/generate_vdp_data.py
+uv run --no-dev --extra experiments python scripts/generate_vdp_data.py
 make sweep EXPERIMENT=log_penalty           # `make help` lists the presets
 ```
 

@@ -54,7 +54,7 @@ VDP Tables 1–3 and Figures 6–7. Regenerate its figures and verify the table
 metrics against the saved checkpoints with:
 
 ```sh
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000 uv run --extra experiments python scripts/paper/allen_cahn_paper.py
+MLFLOW_TRACKING_URI=http://127.0.0.1:5000 uv run --no-dev --extra experiments python scripts/paper/allen_cahn_paper.py
 ```
 
 This writes the selected run IDs, exact table metrics, feedback arrays, and
@@ -68,7 +68,7 @@ panel shows the norm of the three control channels.
 Evaluate feedback from the saved models with the existing MLflow server:
 
 ```sh
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000 uv run --extra experiments python scripts/paper/allen_cahn_feedback.py
+MLFLOW_TRACKING_URI=http://127.0.0.1:5000 uv run --no-dev --extra experiments python scripts/paper/allen_cahn_feedback.py
 ```
 
 This separate comparison uses the lowest validation-H1 fit in each completed
