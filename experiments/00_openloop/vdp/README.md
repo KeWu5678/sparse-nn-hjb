@@ -18,7 +18,7 @@ optimality. Generation fails rather than saving an incomplete grid.
 From the repository root:
 
 ```sh
-uv run python scripts/generate_vdp_data.py --grid-size 30 --tag 20260924
+uv run --extra experiments python scripts/generate_vdp_data.py --grid-size 30 --tag 20260924
 ```
 
 A new dated run directory contains the sample NPZ and solver metadata. The
@@ -31,7 +31,7 @@ sweep. The superseded dataset and old results are in the ignored
 ## Plot the configured samples
 
 ```sh
-uv run python experiments/00_openloop/vdp/generate.py
+uv run --extra experiments python experiments/00_openloop/vdp/generate.py
 ```
 
 `make openloop` also runs this plotter and the pendulum plotter. It renders

@@ -28,8 +28,8 @@ changing the state/control weighting. States are cell values in spatial order.
 From the repository root:
 
 ```sh
-uv run python scripts/generate_allen_cahn_data.py --dimension 6 --samples 2048 --workers 4 --tag 20261012
-uv run python scripts/generate_allen_cahn_data.py --dimension 10 --samples 2048 --workers 4 --tag 20261012
+uv run --extra experiments python scripts/generate_allen_cahn_data.py --dimension 6 --samples 2048 --workers 4 --tag 20261012
+uv run --extra experiments python scripts/generate_allen_cahn_data.py --dimension 10 --samples 2048 --workers 4 --tag 20261012
 ```
 
 Each produces `rawdata/data/AllenCahn<d>_20261012/value_samples.npz`, containing
@@ -44,7 +44,7 @@ on the experiment branch. It retains every requested state or fails; a failed
 run never silently becomes a smaller training dataset. A quick generation
 check uses `--samples 8 --tag smoke`.
 
-`src/OpenLoop/allen_cahn/` solves the PMP boundary-value equations by adaptive
+`benchmarks/allen_cahn/` solves the PMP boundary-value equations by adaptive
 collocation with two initial guesses and an analytic Jacobian. The minimum
 cost among converged stationary candidates is retained. Five-point Gauss
 quadrature on each adaptive interval computes the cost; `p(0)` is the value
