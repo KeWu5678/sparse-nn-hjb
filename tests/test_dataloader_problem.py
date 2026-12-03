@@ -11,14 +11,15 @@ from torch.utils.data import (
     TensorDataset,
 )
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.config.schema import TrainingConfig
-from nnforhjb.data import full_batch, make_dataloader
-from nnforhjb.eval import evaluate_checkpoint
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import PDAP, insertion
-from nnforhjb.PDAP.warmstart import warm_start
-from nnforhjb.training import run_training
+from pdap import PDAP
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.config.schema import TrainingConfig
+from pdap.data import full_batch, make_dataloader
+from pdap.eval import evaluate_checkpoint
+from pdap.models import SparseNetwork
+from pdap.solver import insertion
+from pdap.solver.warmstart import warm_start
+from pdap.training import run_training
 
 
 def _linear_case(**specifications):

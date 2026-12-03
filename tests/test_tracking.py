@@ -13,18 +13,14 @@ import structlog
 import torch
 from omegaconf import OmegaConf
 
-from nnforhjb.config.schema import ExperimentConfig
-from nnforhjb.data import ValueSampleNormalizer, ValueSamples, split_value_samples
-from nnforhjb.eval import (
-    distance_binned_error,
-    region_metrics,
-    region_split_errors,
-    relative_errors,
-)
-from nnforhjb.metrics import CATALOG, TRACE_PREFIX
-from nnforhjb.PDAP import History
-from nnforhjb.results import load_mlflow_run
-from nnforhjb.tracking import git_tags, log_fit
+from benchmarks.region_eval import distance_binned_error, region_metrics, region_split_errors
+from experiments.config import ExperimentConfig
+from experiments.metrics import CATALOG, TRACE_PREFIX
+from experiments.results import load_mlflow_run
+from experiments.tracking import git_tags, log_fit
+from pdap import History
+from pdap.data import ValueSampleNormalizer, ValueSamples, split_value_samples
+from pdap.eval import relative_errors
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -165,7 +161,7 @@ def test_region_reporting_scores_original_value_units(tmp_path, normalize):
         "dv": np.array([[3.0, 5.0], [2.0, 1.0], [1.0, 1.0], [0.0, 1.0]]),
     }
     samples = ValueSamples(**arrays)
-    distance = np.array([0.0, 0.1, 0.3, 0.4])
+    distance = np.array([0.0, 0.2, 0.3, 0.4])
     cfg = OmegaConf.structured(ExperimentConfig())
     network = train.SparseNetwork(train.resolve_model(cfg.model, input_dim=2))
     network.set_atoms(

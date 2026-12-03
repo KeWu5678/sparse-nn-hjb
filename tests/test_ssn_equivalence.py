@@ -16,8 +16,8 @@ import pytest
 import torch
 from ssn_test_problem import closure_for
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.SSN import SSN
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.ssn import SSN
 
 GOLDEN_PATH = Path(__file__).parent / "fixtures" / "ssn_golden.npz"
 N_STEPS = 6

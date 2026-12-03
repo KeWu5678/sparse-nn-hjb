@@ -3,10 +3,10 @@
 import pytest
 import torch
 
-from nnforhjb.config import get_activation, make_penalty, resolve_model, validate_model_config
-from nnforhjb.config.schema import ExperimentConfig
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import PDAP
+from pdap import PDAP
+from pdap.config import get_activation, make_penalty, resolve_model, validate_model_config
+from pdap.config.schema import TrainingConfig
+from pdap.models import SparseNetwork
 
 
 def _atoms(n=4, d=2):
@@ -139,7 +139,7 @@ def test_setting_and_pruning_atoms_preserves_float64_coefficients():
     W, b, _ = _atoms(n=2)
     c = torch.tensor([1.123456789012345, -1.0000000001], dtype=torch.float64)
     network.set_atoms(W, b, c)
-    trainer = PDAP(ExperimentConfig().training, make_penalty(config), network, None)
+    trainer = PDAP(TrainingConfig(), make_penalty(config), network, None)
     assert trainer._prune() == 0
     for actual, expected in zip((network.inner_weight, network.inner_bias, network.c.detach()), (W, b, c)):
         torch.testing.assert_close(actual, expected, rtol=0, atol=0)

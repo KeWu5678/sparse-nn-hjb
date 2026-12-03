@@ -36,7 +36,7 @@ from benchmarks.pendulum.solver import (  # noqa: E402
     PendulumPmpSolverConfig,
 )
 from scripts.paths import DATA_DIR  # noqa: E402
-from nnforhjb.data import ValueSamples  # noqa: E402
+from pdap.data import ValueSamples  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:

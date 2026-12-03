@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-from nnforhjb.data import ValueSampleNormalizer, ValueSamples, load_arrays, load_value_samples
-from nnforhjb.tables import format_table
+from experiments.tables import format_table
+from pdap.data import ValueSampleNormalizer, ValueSamples, load_arrays, load_value_samples
 
 
 def test_readers_accept_a_path_relative_to_the_caller(tmp_path, monkeypatch):

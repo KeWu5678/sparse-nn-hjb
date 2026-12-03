@@ -5,7 +5,7 @@ import pytest
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from nnforhjb.data import ValueSamples, full_batch, make_dataloader, make_dataloaders
+from pdap.data import ValueSamples, full_batch, make_dataloader, make_dataloaders
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])

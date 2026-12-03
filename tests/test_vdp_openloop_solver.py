@@ -8,7 +8,7 @@ import pytest
 
 from benchmarks.collocation import CollocationConfig, CollocationSolver
 from benchmarks.vdp import VdpOptimalControlProblem
-from nnforhjb.data import load_value_samples
+from pdap.data import load_value_samples
 
 ROOT = Path(__file__).resolve().parents[1]
 # Tight settings for checking labels against independent finite differences.

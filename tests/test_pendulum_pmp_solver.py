@@ -11,7 +11,7 @@ from benchmarks.pendulum.trajectories import (
     backward_pmp_rhs,
     integrate_pmp_trajectory,
 )
-from nnforhjb.data import load_value_samples
+from pdap.data import load_value_samples
 
 
 def test_problem_evaluates_hamiltonian_equations() -> None:

@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from benchmarks.collocation import CollocationConfig, CollocationSolution, CollocationSolver
 from benchmarks.sampling import grid_initial_states
 from benchmarks.vdp import VdpOptimalControlProblem
-from nnforhjb.data import file_sha256
+from pdap.data import file_sha256
 from scripts.paths import DATA_DIR
 
 
@@ -68,7 +68,7 @@ def save_dataset(
         ],
         "generator_sha256": {
             str(path.relative_to(ROOT)): file_sha256(path)
-            for path in (Path(__file__), ROOT / "src/nnforhjb/data.py", ROOT / "benchmarks/collocation.py",
+            for path in (Path(__file__), ROOT / "src/pdap/data.py", ROOT / "benchmarks/collocation.py",
                          ROOT / "benchmarks/sampling.py", ROOT / "benchmarks/vdp/problem.py")
         },
     }

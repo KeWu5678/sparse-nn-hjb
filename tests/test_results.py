@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-from nnforhjb.PDAP import History
-from nnforhjb.results import find_runs, load_mlflow_run, predict_physical, value_surface_grid
+from experiments.results import find_runs, load_mlflow_run, predict_physical, value_surface_grid
+from pdap import History
 
 
 def _atoms(c: float) -> dict[str, torch.Tensor]:
@@ -46,7 +46,7 @@ def example(tmp_path):
 
 @pytest.fixture
 def record(tracking_store, example, tmp_path):
-    """Record ``example`` as an MLflow run laid out as ``nnforhjb.tracking`` writes one."""
+    """Record ``example`` as an MLflow run laid out as ``experiments.tracking`` writes one."""
     def record(status="FINISHED", experiment="run") -> str:
         found = tracking_store.get_experiment_by_name(experiment)
         experiment_id = found.experiment_id if found else tracking_store.create_experiment(

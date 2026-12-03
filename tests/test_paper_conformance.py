@@ -8,17 +8,18 @@ import numpy as np
 import pytest
 import torch
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.config.activations import ACTIVATIONS, GROWTH, get_growth
-from nnforhjb.config.schema import EnvConfig, ExperimentConfig, ModelConfig, TrainingConfig
-from nnforhjb.data import ValueSamples, make_dataloader, split_value_samples, to_tensors
-from nnforhjb.eval import evaluate_checkpoint
-from nnforhjb.models import SparseNetwork
-from nnforhjb.models.penalty import _phi
-from nnforhjb.PDAP import PDAP
-from nnforhjb.PDAP.insertion import profile_threshold
-from nnforhjb.PDAP.radius import certificate_radius, sample_extent
-from nnforhjb.training import run_training
+from experiments.config import EnvConfig, ExperimentConfig
+from pdap import PDAP
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.config.activations import ACTIVATIONS, GROWTH, get_growth
+from pdap.config.schema import ModelConfig, TrainingConfig
+from pdap.data import ValueSamples, make_dataloader, split_value_samples, to_tensors
+from pdap.eval import evaluate_checkpoint
+from pdap.models import SparseNetwork
+from pdap.models.penalty import _phi
+from pdap.solver.insertion import profile_threshold
+from pdap.solver.radius import certificate_radius, sample_extent
+from pdap.training import run_training
 
 
 def _data(n: int = 60, seed: int = 0) -> ValueSamples:

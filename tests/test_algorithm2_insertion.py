@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 import torch
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import insertion
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.models import SparseNetwork
+from pdap.solver import insertion
 
 
 def _insert(monkeypatch, config, profile, curvature=1.0):

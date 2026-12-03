@@ -7,10 +7,10 @@ exactly as originally tested.
 
 import torch
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.config.schema import TrainingConfig
-from nnforhjb.PDAP import PDAP
-from nnforhjb.SSN import SSN
+from pdap import PDAP
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.config.schema import TrainingConfig
+from pdap.ssn import SSN
 
 
 def synthetic_correction(fitting, hess_obj, **specifications):

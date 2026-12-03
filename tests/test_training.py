@@ -5,18 +5,18 @@ from itertools import count
 import pytest
 import torch
 
-import nnforhjb.training as training
-from nnforhjb.config import resolve_model, validate_model_config
-from nnforhjb.config.schema import TrainingConfig
-from nnforhjb.data import make_dataloader
-from nnforhjb.eval import evaluate_checkpoint
-from nnforhjb.PDAP import PDAP, History
-from nnforhjb.SSN import SSN
+import pdap.training as training
+from pdap import PDAP, History
+from pdap.config import resolve_model, validate_model_config
+from pdap.config.schema import TrainingConfig
+from pdap.data import make_dataloader
+from pdap.eval import evaluate_checkpoint
+from pdap.ssn import SSN
 
 
 def _case(monkeypatch, *, order="insertion_first", accepted=(True,)):
-    from nnforhjb.config import make_penalty
-    from nnforhjb.models import SparseNetwork
+    from pdap.config import make_penalty
+    from pdap.models import SparseNetwork
 
     config = resolve_model({"alpha": 0.0}, 1)
     validate_model_config(config)
@@ -86,7 +86,7 @@ def test_ssn_trial_failure_and_final_acceptance_reach_history_and_run_totals(mon
         optimizer = ScriptedSSN(params, penalty, torch.eye(1, dtype=torch.float64), **options)
         return optimizer
 
-    monkeypatch.setattr("nnforhjb.PDAP.pdap.SSN", scripted_correction)
+    monkeypatch.setattr("pdap.solver.pdap.SSN", scripted_correction)
     history = training.run_training(pdap, num_iterations=1)
 
     diagnostics = history.diagnostics[0]

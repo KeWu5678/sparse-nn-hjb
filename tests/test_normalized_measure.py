@@ -6,9 +6,9 @@ import math
 
 import torch
 
-from nnforhjb.config import resolve_model
-from nnforhjb.eval import amplitude_mass_radius
-from nnforhjb.models import SparseNetwork
+from pdap.config import resolve_model
+from pdap.eval import amplitude_mass_radius
+from pdap.models import SparseNetwork
 
 
 def moment_weight(W: torch.Tensor, b: torch.Tensor, p: float) -> torch.Tensor:

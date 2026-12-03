@@ -5,13 +5,14 @@ import math
 import pytest
 import torch
 
-from nnforhjb.config import make_penalty, resolve_model, validate_model_config
-from nnforhjb.config.schema import ExperimentConfig, ModelConfig, TrainingConfig
-from nnforhjb.data import make_dataloader
-from nnforhjb.models import SparseNetwork
-from nnforhjb.PDAP import PDAP
-from nnforhjb.PDAP.insertion import FIXED_LOG_CLAMP
-from nnforhjb.training import run_training
+from experiments.config import ExperimentConfig
+from pdap import PDAP
+from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.config.schema import ModelConfig, TrainingConfig
+from pdap.data import make_dataloader
+from pdap.models import SparseNetwork
+from pdap.solver.insertion import FIXED_LOG_CLAMP
+from pdap.training import run_training
 
 
 @pytest.mark.parametrize("loop_order", ["insertion_first", "correction_first"])
