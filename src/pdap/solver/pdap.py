@@ -14,6 +14,7 @@ from ..data import full_batch
 from ..models import DEFAULT_INSERTION, Penalty, SparseNetwork, validate_fit_model
 from ..models.activations import get_growth
 from ..ssn import SSN
+from ..ssn.options import SSNOptions
 from .insertion import FIXED_LOG_CLAMP, finite_step, profile_threshold
 from .options import SolverOptions
 from .radius import certificate_radius, sample_extent
@@ -26,33 +27,15 @@ class PDAP:
         self, training: SolverOptions, penalty: Penalty, network: SparseNetwork,
         train_loader: DataLoader, *, insertion: str = DEFAULT_INSERTION,
     ) -> None:
-        # Structured experiment settings and mutable options cross the same boundary.
-        training = SolverOptions(**{f.name: getattr(training, f.name) for f in fields(SolverOptions)})
+        # A validated copy: callers may pass structured experiment settings or change theirs later.
+        self.options = SolverOptions(
+            **{f.name: getattr(training, f.name) for f in fields(SolverOptions)})
         validate_fit_model(network, penalty, insertion=insertion)
         self.penalty = penalty
         self.network = network
         self.train_loader = train_loader
         self.insertion_kind = insertion
-        self.insert_init = training.insert_init
-        self.insert_mode = training.insert_mode
-        self.correction_guard = bool(training.correction_guard)
-        self.loop_order = training.loop_order
-        self.radial_cap = training.radial_cap
         self._cap_of_theorem_applied: float | None = None
-
-        self.solver: dict[str, Any] = dict(
-            method=training.method, max_ls_iter=training.max_ls_iter,
-            tolerance_ls=training.tolerance_ls, tolerance_grad=training.tolerance_grad,
-            sigmamax=training.sigmamax,
-        )
-        # outer-loop + insertion settings
-        self.fit_outer_iterations = training.fit_outer_iterations
-        self.ins_merge_tol = training.ins_merge_tol
-        self.lbfgs_lr = training.lbfgs_lr
-        self.lbfgs_steps = training.lbfgs_steps
-        self.num_of_initial_pts = training.num_of_initial_pts
-        self.max_insert = training.max_insert
-        self.prune_amp_tol = training.prune_amp_tol
 
     def initialize(self) -> dict:
         """Perform the historical correction-first initial support replacement."""
@@ -81,7 +64,7 @@ class PDAP:
     def _insert(self):
         """Return accepted atoms and their outer weights, or None for weights to warm-start."""
 
-        max_insert = 1 if self.insert_mode == "sequential" else self.max_insert
+        max_insert = 1 if self.options.insert_mode == "sequential" else self.options.max_insert
         X, V, dV = full_batch(self.train_loader)
         with torch.no_grad():
             Vp, dVp = self.network(X)
@@ -89,12 +72,12 @@ class PDAP:
         radius = self._search_radius()
         search_settings: dict[str, Any] = dict(
             initial_points=self._sphere(),
-            max_insert=max_insert, merge_tol=self.ins_merge_tol, radius=radius,
-            lbfgs_lr=self.lbfgs_lr, lbfgs_steps=self.lbfgs_steps,
+            max_insert=max_insert, merge_tol=self.options.ins_merge_tol, radius=radius,
+            lbfgs_lr=self.options.lbfgs_lr, lbfgs_steps=self.options.lbfgs_steps,
         )
         if self.insertion_kind == "profile":
             W, b, c = profile_threshold(
-                self.network, self.penalty, residual, insert_init=self.insert_init,
+                self.network, self.penalty, residual, insert_init=self.options.insert_init,
                 **search_settings,
             )
         else:
@@ -113,7 +96,8 @@ class PDAP:
         """Prepare a correction, run SSN, and apply its accepted coefficients."""
         fitting, hess_obj, moment_weight = self.fit_obj_with_outerweights()
         u = torch.nn.Parameter(self.network.c.detach() * moment_weight)
-        optimizer = SSN([u], self.penalty, hess_obj, **self.solver)
+        ssn_options = {f.name: getattr(self.options, f.name) for f in fields(SSNOptions)}
+        optimizer = SSN([u], self.penalty, hess_obj, **ssn_options)
 
         def closure() -> torch.Tensor:
             optimizer.zero_grad()
@@ -122,8 +106,8 @@ class PDAP:
             return value
 
         diagnostics = ssn_refine_outerweights(
-            optimizer, u, closure, iterations=self.fit_outer_iterations,
-            correction_guard=self.correction_guard,
+            optimizer, u, closure, iterations=self.options.fit_outer_iterations,
+            correction_guard=self.options.correction_guard,
         )
         with torch.no_grad():
             self.network.c.copy_(u.detach() / moment_weight)
@@ -166,7 +150,7 @@ class PDAP:
     def _prune(self) -> int:
         """Drop atoms with ``|c_n| <= prune_amp_tol``; return how many were removed."""
         c = self.network.c.detach()
-        keep = c.abs() > self.prune_amp_tol
+        keep = c.abs() > self.options.prune_amp_tol
         pruned = int((~keep).sum().item())
         if pruned:
             self.network.set_atoms(self.network.inner_weight[keep], self.network.inner_bias[keep], c[keep])
@@ -175,14 +159,14 @@ class PDAP:
     def _sphere(self) -> Tuple[torch.Tensor, torch.Tensor]:
         """Sample num_of_initial_pts points uniformly on S^d in R^{d+1}."""
         d = self.network.input_dim
-        v = torch.randn(self.num_of_initial_pts, d + 1, dtype=torch.float64, device="cpu")
+        v = torch.randn(self.options.num_of_initial_pts, d + 1, dtype=torch.float64, device="cpu")
         v = v / v.norm(dim=1, keepdim=True).clamp_min(1e-12)
         return v[:, :d].contiguous(), v[:, d].contiguous()
 
     def _search_radius(self):
         """Bound candidate search using the theorem, numerical cap and fallback."""
         cap = math.exp(FIXED_LOG_CLAMP)
-        if self.radial_cap != "theorem" or self.network.use_sphere:
+        if self.options.radial_cap != "theorem" or self.network.use_sphere:
             self._cap_of_theorem_applied = None
             return None
         assert self.network.moment_order is not None  # Nonhomogeneous training was validated before search.

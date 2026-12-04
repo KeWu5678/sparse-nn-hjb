@@ -123,9 +123,9 @@ def test_config_builds_trainer_and_model() -> None:
     )
     assert optimizer.param_groups[0]["tau"] == pytest.approx(1 / 1.000005, rel=0, abs=1e-12)
     assert pdap.insertion_kind == "profile"
-    assert pdap.solver["max_ls_iter"] == 500
-    assert pdap.fit_outer_iterations == 20
-    assert pdap.ins_merge_tol == 1e-2
+    assert pdap.options.max_ls_iter == 500
+    assert pdap.options.fit_outer_iterations == 20
+    assert pdap.options.ins_merge_tol == 1e-2
 
     assert isinstance(network, torch.nn.Module)
     network.set_atoms(
