@@ -2,10 +2,51 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from typing import Any, Optional
 
-from pdap.config import ModelConfig, TrainingConfig
+from pdap.models import (
+    DEFAULT_ACTIVATION,
+    DEFAULT_ALPHA,
+    DEFAULT_GAMMA,
+    DEFAULT_INSERTION,
+    DEFAULT_LOSS_WEIGHTS,
+    DEFAULT_POWER,
+)
+from pdap.solver import SolverOptions
+from pdap.training import DEFAULT_DISPLAY_EVERY, DEFAULT_NUM_ITERATIONS
+
+
+@dataclass
+class ModelConfig:
+    """Named fit arguments stored in Hydra presets and MLflow run records."""
+
+    kind: str = "signed"
+    insertion: str = DEFAULT_INSERTION
+    activation: str = DEFAULT_ACTIVATION
+    power: float = DEFAULT_POWER
+    loss_weights: tuple[float, float] = DEFAULT_LOSS_WEIGHTS
+    alpha: float = DEFAULT_ALPHA
+    gamma: float = DEFAULT_GAMMA
+    moment_order: float | None = None
+
+
+def model_arguments(record: ModelConfig | Mapping[str, Any]) -> dict[str, Any]:
+    """Extract fit arguments from the experiment's named model record."""
+    arguments = asdict(record) if isinstance(record, ModelConfig) else dict(record)
+    kind = arguments.pop("kind", "signed")
+    if kind != "signed":
+        raise ValueError(f"expected model.kind='signed', got {kind!r}")
+    return arguments
+
+
+@dataclass
+class TrainingConfig(SolverOptions):
+    """Solver settings and run budget recorded under the training key."""
+
+    num_iterations: int = DEFAULT_NUM_ITERATIONS
+    display_every: int = DEFAULT_DISPLAY_EVERY
 
 
 @dataclass
@@ -15,7 +56,7 @@ class DataConfig:
     The experiment runner resolves relative paths under ``rawdata/data``.
     Absolute paths select datasets elsewhere.
     ``train_fraction`` is the train/validation split applied in
-    ``pdap.data.split_value_samples`` (first fraction trains, rest validates).
+    ``pdap.data.split_value_samples``.
     ``normalize`` applies max-abs scaling (with chain-rule gradient transform);
     data loading / normalization / splitting happen in the run script (see
     ``scripts/train.py``), not the trainer.

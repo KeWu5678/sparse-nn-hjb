@@ -19,7 +19,7 @@ class Penalty(ABC):
 
     def __init__(self, alpha: float, penalty_exponent: float) -> None:
         self.alpha = alpha
-        self._penalty_exponent = penalty_exponent
+        self.penalty_exponent = penalty_exponent
 
     def value(self, u: Tensor) -> Tensor:
         """The penalty term alpha*Phi(u) of the objective."""
@@ -113,19 +113,19 @@ class LogPenalty(Penalty):
 
     def __init__(self, alpha: float, gamma: float) -> None:
         super().__init__(alpha, 1.0)
-        self._gamma = gamma
+        self.gamma = gamma
 
     def sparsity_functional(self, u: Tensor) -> Tensor:
-        return torch.sum(_phi(torch.abs(u), self._gamma))
+        return torch.sum(_phi(torch.abs(u), self.gamma))
 
     def jac_nonsmooth_term(self, u: Tensor) -> Tensor:
         return self.alpha * torch.sign(u)
 
     def jac_correction(self, u: Tensor) -> Tensor:
-        return self.alpha * (torch.sign(u) * (_dphi(torch.abs(u), self._gamma) - 1.0))
+        return self.alpha * (torch.sign(u) * (_dphi(torch.abs(u), self.gamma) - 1.0))
 
     def hess_correction(self, u: Tensor) -> Tensor:
-        return torch.diag(self.alpha * _ddphi(torch.abs(u), self._gamma))
+        return torch.diag(self.alpha * _ddphi(torch.abs(u), self.gamma))
 
     def _closed_form_prox(self, v: Tensor, lambda_) -> Tensor:
         return _compute_prox_q_one(v, lambda_)
@@ -139,41 +139,43 @@ class LogPenalty(Penalty):
 
     def proximal_step(self, prox_scale: float | None) -> float:
         """tau = 1/(1 + alpha*gamma), eq. proximal-residual; prox_scale does not enter."""
-        return 1.0 / (1.0 + self.alpha * self._gamma)
+        return 1.0 / (1.0 + self.alpha * self.gamma)
 
     def scalar_penalty(self, c: float) -> float:
-        return self.alpha * float(_phi(torch.tensor(abs(c), dtype=torch.float64), self._gamma))
+        return self.alpha * float(_phi(torch.tensor(abs(c), dtype=torch.float64), self.gamma))
 
     def penalty_prox(self, value: float, lambda_: float) -> float:
         """The closed-form root, a minimizer when value >= lambda_; its caller checks that."""
-        return _phi_prox(value, lambda_, gamma=self._gamma)
+        return _phi_prox(value, lambda_, gamma=self.gamma)
 
 
 class FractionalPenalty(Penalty):
     """alpha*sum|u|^q for q in {1/2, 2/3}; the nonsmooth term is the whole penalty."""
 
+    def __init__(self, alpha: float, penalty_exponent: float) -> None:
+        if penalty_exponent not in _FRACTIONAL_PROX:
+            raise ValueError(f"unsupported fractional penalty exponent {penalty_exponent!r}")
+        super().__init__(alpha, penalty_exponent)
+
     def sparsity_functional(self, u: Tensor) -> Tensor:
         magnitudes = torch.abs(u)
         powers = torch.where(
             magnitudes > 0,
-            magnitudes.clamp_min(1e-30) ** self._penalty_exponent,
+            magnitudes.clamp_min(1e-30) ** self.penalty_exponent,
             torch.zeros_like(magnitudes),
         )
         return torch.sum(powers)
 
     def jac_nonsmooth_term(self, u: Tensor) -> Tensor:
         s = torch.abs(u).clamp(min=1e-30)
-        return self.alpha * self._penalty_exponent * s ** (self._penalty_exponent - 1) * torch.sign(u)
+        return self.alpha * self.penalty_exponent * s ** (self.penalty_exponent - 1) * torch.sign(u)
 
     def _closed_form_prox(self, v: Tensor, lambda_) -> Tensor:
         """Choose the closed form by the exact q."""
-        return {
-            0.5: _compute_prox_q_half,
-            2.0 / 3.0: _compute_prox_q_twothirds,
-        }[self._penalty_exponent](v, lambda_)
+        return _FRACTIONAL_PROX[self.penalty_exponent](v, lambda_)
 
     def _prox_derivative(self, q: Tensor, lambda_: Tensor, prox_image: Tensor) -> Tensor:
-        return _compute_prox_derivative_fractional(q, lambda_, self._penalty_exponent, prox_image)
+        return _compute_prox_derivative_fractional(q, lambda_, self.penalty_exponent, prox_image)
 
     def prox_scale(self, coefficients: Tensor, rho: float) -> float:
         """lambda_t = min(alpha, rho*m^(2-q)/(2(1-q))), eq. algorithm2-prox-scale.
@@ -189,7 +191,7 @@ class FractionalPenalty(Penalty):
         if nonzero.numel() == 0:
             raise ValueError("warm-start proximal scaling requires a nonzero coefficient")
         minimum = float(nonzero.min())
-        exponent = self._penalty_exponent
+        exponent = self.penalty_exponent
         bound = rho * minimum ** (2.0 - exponent) / (2.0 * (1.0 - exponent))
         return min(self.alpha, bound)
 
@@ -201,7 +203,7 @@ class FractionalPenalty(Penalty):
 
     def scalar_penalty(self, c: float) -> float:
         """The exact power, without the magnitude floor needed to differentiate the vector penalty."""
-        return self.alpha * abs(c) ** self._penalty_exponent
+        return self.alpha * abs(c) ** self.penalty_exponent
 
     def penalty_prox(self, value: float, lambda_: float) -> float:
         return max(self._scalar_prox(value, lambda_), 0.0)
@@ -350,6 +352,9 @@ def _compute_prox_q_twothirds(v, lambda_):
 
     t = torch.where(active, normalization * t, torch.zeros_like(t))
     return torch.where(positive_scale, torch.sign(v) * t, v)
+
+
+_FRACTIONAL_PROX = {0.5: _compute_prox_q_half, 2.0 / 3.0: _compute_prox_q_twothirds}
 
 
 def _compute_prox_derivative_fractional(v, lambda_, penalty_exponent, prox_result):

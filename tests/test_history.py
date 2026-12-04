@@ -5,10 +5,9 @@ import numpy as np
 import pytest
 import torch
 
-from pdap.config import make_penalty, resolve_model, validate_model_config
 from pdap.data import ValueSampleNormalizer, make_dataloader
 from pdap.eval import evaluate_checkpoint, relative_errors
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.solver.history import History
 
 
@@ -54,13 +53,13 @@ def test_restoring_a_zero_measure_snapshot_empties_an_initialized_network() -> N
     """
     x = torch.tensor([[0.2, -0.3], [0.5, 0.7]], dtype=torch.float64)
 
-    config = resolve_model({"activation": "tanh", "moment_order": 2.0}, 2)
+    config = model_spec(2, activation="tanh", moment_order=2.0)
     empty = SparseNetwork(config)
     samples = (x, *empty(x))
     history = History()
     history.record(empty, evaluate_checkpoint(empty, make_penalty(config), make_dataloader(samples)))
 
-    restored = SparseNetwork(resolve_model({"activation": "tanh"}, 2))
+    restored = SparseNetwork(model_spec(2, activation="tanh"))
     restored.set_atoms(
         torch.tensor([[1.0, 0.0], [0.0, 2.0]], dtype=torch.float64),
         torch.tensor([0.1, -0.2], dtype=torch.float64),
@@ -82,7 +81,7 @@ def test_recorded_checkpoints_stay_independent_of_models_and_each_other():
         "inner_bias": torch.tensor([.5], dtype=torch.float64),
         "c": torch.tensor([3.], dtype=torch.float64),
     }
-    config = resolve_model({}, 2)
+    config = model_spec(2)
     network = SparseNetwork(config)
     network.set_atoms(atoms["inner_weight"], atoms["inner_bias"], atoms["c"])
     x = torch.tensor([[1., 1.]], dtype=torch.float64)
@@ -96,7 +95,7 @@ def test_recorded_checkpoints_stay_independent_of_models_and_each_other():
 
     history = _round_trip(history)
     for i, state in enumerate(history.states):
-        restored = history.restore(SparseNetwork(resolve_model({}, 2)), iteration=i)
+        restored = history.restore(SparseNetwork(model_spec(2)), iteration=i)
         with torch.no_grad():
             for name, tensor in restored.state_dict().items():
                 torch.testing.assert_close(tensor, atoms[name] + i, rtol=0, atol=0)
@@ -112,8 +111,13 @@ def test_summary_records_the_normalized_objective_decomposition(alpha) -> None:
     c = torch.tensor([50.0, -45.0, 5.0], dtype=torch.float64)
     x = torch.tensor([[0.2, -0.3], [0.5, 0.7]], dtype=torch.float64)
 
-    config = resolve_model({"activation": "tanh", "alpha": alpha, "gamma": 0.0,
-                            "loss_weights": (1.0, 1.0), "moment_order": 2.0}, 2)
+    config = model_spec(
+        2, activation="tanh",
+        alpha=alpha,
+        gamma=0.0,
+        loss_weights=(1.0, 1.0),
+        moment_order=2.0,
+    )
     network = SparseNetwork(config)
     penalty = make_penalty(config)
     network.set_atoms(W, b, c)
@@ -148,7 +152,7 @@ def test_sphere_penalty_and_reporting_do_not_depend_on_historical_moment_order(p
     inner_weight, inner_bias, c = torch.eye(2, dtype=x.dtype), x.new_zeros(2), x.new_tensor([-2., 3.])
     expected_penalty = .1 * c.abs().pow(2 / (power + 1)).sum()
     for order in (None, 2., 4.):
-        config = resolve_model({"power": power, "alpha": .1, "moment_order": order}, 2)
+        config = model_spec(2, power=power, alpha=.1, moment_order=order)
         validate_model_config(config)
         network = SparseNetwork(config)
         network.set_atoms(inner_weight, inner_bias, c)
@@ -167,9 +171,7 @@ def test_physical_reporting_changes_only_the_relative_errors():
     x = torch.tensor([[0.2, -0.3], [0.5, 0.7]], dtype=torch.float64)
     v = torch.tensor([[2.0], [3.0]], dtype=torch.float64)
     dv = torch.tensor([[0.7, -0.6], [1.2, 0.5]], dtype=torch.float64)
-    config = resolve_model({
-        "activation": "tanh", "alpha": 0.1, "gamma": 0.2, "moment_order": 2.0,
-    }, 2)
+    config = model_spec(2, activation="tanh", alpha=0.1, gamma=0.2, moment_order=2.0)
     network = SparseNetwork(config)
     penalty = make_penalty(config)
     loader = make_dataloader((x, v, dv))

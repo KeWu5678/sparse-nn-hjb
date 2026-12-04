@@ -13,6 +13,7 @@ import numpy as np
 import torch
 
 from ..models import Penalty, SparseNetwork
+from .options import SolverOptions
 
 # Numerical bound for random initial points and final candidate filtering.
 FIXED_LOG_CLAMP = 5.0
@@ -33,9 +34,9 @@ def profile_threshold(
     penalty: Penalty,
     residual: tuple[torch.Tensor, torch.Tensor, torch.Tensor], *,
     initial_points: Tuple[torch.Tensor, torch.Tensor],
-    max_insert: int = 15, merge_tol: float = 1e-2,
-    lbfgs_lr: float = 1e-2, lbfgs_steps: int = 200,
-    insert_init: str = "warm_start",
+    max_insert: int = SolverOptions.max_insert, merge_tol: float = SolverOptions.ins_merge_tol,
+    lbfgs_lr: float = SolverOptions.lbfgs_lr, lbfgs_steps: int = SolverOptions.lbfgs_steps,
+    insert_init: str = SolverOptions.insert_init,
     radius: Optional[float] = None,
 ) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray]]:
     """Select candidates for Algorithm 1; accepts ``|P(omega)| / w_p(omega) > alpha``.
@@ -109,8 +110,8 @@ def finite_step(
     penalty: Penalty,
     residual: tuple[torch.Tensor, torch.Tensor, torch.Tensor], *,
     initial_points: Tuple[torch.Tensor, torch.Tensor],
-    max_insert: int = 15, merge_tol: float = 1e-2,
-    lbfgs_lr: float = 1e-2, lbfgs_steps: int = 200,
+    max_insert: int = SolverOptions.max_insert, merge_tol: float = SolverOptions.ins_merge_tol,
+    lbfgs_lr: float = SolverOptions.lbfgs_lr, lbfgs_steps: int = SolverOptions.lbfgs_steps,
     radius: Optional[float] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Accept atoms with a profitable finite step (Delta J(c*) < 0); return c* too."""
@@ -166,8 +167,8 @@ def _generate_candidates(
     residual: tuple[torch.Tensor, torch.Tensor, torch.Tensor], *,
     initial_points: Tuple[torch.Tensor, torch.Tensor],
     merge_tol: float,
-    lbfgs_lr: float = 1e-2,
-    lbfgs_steps: int = 200,
+    lbfgs_lr: float = SolverOptions.lbfgs_lr,
+    lbfgs_steps: int = SolverOptions.lbfgs_steps,
     radius: Optional[float] = None,
 ) -> Tuple[torch.Tensor, torch.Tensor, int]:
     """Return distinct locally refined maximizers of the score |P(omega)| / w_p(omega).

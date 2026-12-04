@@ -9,8 +9,7 @@ import pytest
 import torch
 
 import pdap.solver.insertion as insertion
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 
 
 def _inputs():
@@ -62,9 +61,11 @@ def _generate(
         starts = [[1.0, 0.0] for _ in outputs]
     fake = _fake_lbfgs(monkeypatch, outputs)
     X, residual_v, residual_dv = _inputs()
-    config = resolve_model({
-        "activation": "relu" if use_sphere else "tanh", "power": power, "moment_order": 2.0,
-    }, 1)
+    config = model_spec(
+        1, activation="relu" if use_sphere else "tanh",
+        power=power,
+        moment_order=2.0,
+    )
     validate_model_config(config)
     network = SparseNetwork(config)
     if existing_atoms is not None:
@@ -107,9 +108,7 @@ def test_algorithm1_distinguishes_radius_search_failure_from_threshold_stop(
     monkeypatch, caplog
 ):
     X, residual_v, residual_dv = _inputs()
-    config = resolve_model({
-        "activation": "tanh", "power": 1.0, "alpha": 1.0, "moment_order": 2.0,
-    }, 1)
+    config = model_spec(1, activation="tanh", power=1.0, alpha=1.0, moment_order=2.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     penalty = make_penalty(config)
@@ -148,7 +147,7 @@ def test_sphere_search_reports_when_only_existing_support_is_returned(
         torch.tensor([[1.0]], dtype=torch.float64),
         torch.tensor([0.0], dtype=torch.float64),
     )
-    config = resolve_model({"activation": "relu", "power": 2.0, "alpha": 1.0}, 1)
+    config = model_spec(1, activation="relu", power=2.0, alpha=1.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(*existing, torch.ones_like(existing[1]))

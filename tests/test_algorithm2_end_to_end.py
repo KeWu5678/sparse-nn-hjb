@@ -6,12 +6,16 @@ import numpy as np
 import pytest
 import torch
 
-from experiments.config import EnvConfig, ExperimentConfig
+from experiments.config import (
+    EnvConfig,
+    ExperimentConfig,
+    ModelConfig,
+    TrainingConfig,
+    model_arguments,
+)
 from pdap import PDAP
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.schema import ModelConfig, TrainingConfig
 from pdap.data import ValueSamples, make_dataloaders
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.training import run_training
 
 
@@ -44,7 +48,7 @@ def test_algorithm2_fits_an_exact_relu_power_atom(power: float) -> None:
         ),
         env=EnvConfig(verbose=False),
     )
-    model_config = resolve_model(cfg.model, input_dim=2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
     train_loader, valid_loader = make_dataloaders(data, cfg.data.train_fraction)

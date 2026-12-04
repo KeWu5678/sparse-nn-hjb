@@ -55,23 +55,23 @@ def _train_with_logging(output_dir, settings):
         from pathlib import Path
         import torch
         import pdap.training as training
-        from pdap.config import resolve_model
-        from pdap.config.schema import TrainingConfig
+        from pdap.models import model_spec
+        from pdap.solver import SolverOptions
         from pdap.data import make_dataloader
         from experiments.logging import configure_logging
         from pdap import PDAP
-        from pdap.config import make_penalty
+        from pdap.models import make_penalty
         from pdap.models import SparseNetwork
 
         output_dir, settings = Path(sys.argv[1]), json.loads(sys.argv[2])
         configure_logging(log_file=output_dir / "training.jsonl")
-        config = resolve_model({"alpha": 0.0}, 1)
+        config = model_spec(1, alpha=0.0)
         network = SparseNetwork(config)
         x = torch.tensor([[0.25], [0.75]], dtype=torch.float64)
         loader = make_dataloader((x, x.clone(), torch.ones_like(x)))
         penalty = make_penalty(config)
         pdap = PDAP(
-            TrainingConfig(loop_order=settings.pop("order"), fit_outer_iterations=0), penalty, network, loader,
+            SolverOptions(loop_order=settings.pop("order"), fit_outer_iterations=0), penalty, network, loader,
         )
         size = int(settings.pop("accepted"))
         pdap._insert = lambda *args, **kwargs: (

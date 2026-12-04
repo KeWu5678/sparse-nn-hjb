@@ -1,0 +1,78 @@
+import pytest
+import torch
+
+from pdap import fit
+
+
+def quadratic():
+    x = torch.arange(1, 5, dtype=torch.float64).reshape(-1, 1)
+    return x, x.square(), 2 * x
+
+
+def test_fit_returns_selected_model_that_predicts_values_and_gradients():
+    torch.manual_seed(7)
+    x, values, gradients = quadratic()
+    query = x[:2] + 0.25
+    model, history = fit(x, values[:, 0], gradients, power=2, insertion="finite_step",
+                         num_iterations=2, validation_data=(query, query.square(), 2 * query))
+    predicted_values, predicted_gradients = model(query)
+    torch.testing.assert_close(predicted_values, query.square(), rtol=0.01, atol=0.01)
+    torch.testing.assert_close(predicted_gradients, 2 * query, rtol=0.01, atol=0.01)
+    for name, value in model.state_dict().items():
+        torch.testing.assert_close(value, history.states[history.best_iteration][name])
+    assert history.summary()["rel_h1_val"] < 0.01
+
+
+@pytest.mark.parametrize("kwargs,message", [
+    ({"insertion": "finit_step"}, "insertion"),
+    ({"activation": "tanh", "moment_order": 2, "insertion": "finite_step"}, "sphere"),
+    ({"power": 2, "gamma": 1}, "gamma"),
+    ({"num_iterations": -1}, "num_iterations"),
+    ({"num_iterations": True}, "num_iterations"),
+    ({"display_every": 1.5}, "display_every"),
+    ({"options": {}}, "SolverOptions"),
+])
+def test_fit_rejects_bad_options(kwargs, message):
+    with pytest.raises((TypeError, ValueError), match=message):
+        fit(*quadratic(), **kwargs)
+
+
+@pytest.mark.parametrize("change,message", [
+    (lambda x, v, g: (x.float(), v, g), "float64"),
+    (lambda x, v, g: (x.numpy(), v, g), "Tensor"),
+    (lambda x, v, g: (x.to("meta"), v, g), "CPU"),
+    (lambda x, v, g: (x, v, torch.full_like(g, float("nan"))), "finite"),
+    (lambda x, v, g: (x[:, :0], v, g[:, :0]), "dimension"),
+    (lambda x, v, g: (x, v, g[1:]), "shape"),
+    (lambda x, v, g: (x[:0], v[:0], g[:0]), "non-empty"),
+])
+def test_fit_rejects_invalid_samples(change, message):
+    with pytest.raises((TypeError, ValueError), match=message):
+        fit(*change(*quadratic()))
+
+
+def test_validation_inputs_match_training_dimension():
+    x, v, g = quadratic()
+    with pytest.raises(ValueError, match="dimension"):
+        fit(x, v, g, validation_data=(x.expand(-1, 2), v, g.expand(-1, 2)))
+
+
+def test_normalization_scales_match_the_fit_dimension():
+    import numpy as np
+
+    from pdap.data import ValueSampleNormalizer
+
+    scales = ValueSampleNormalizer(np.ones(2), 1.0)
+    with pytest.raises(ValueError, match="normalizer.*dimension"):
+        fit(*quadratic(), normalizer=scales, num_iterations=0)
+
+
+def test_fit_without_platform_memory_telemetry(monkeypatch):
+    import sys
+
+    from pdap import SolverOptions
+
+    monkeypatch.setitem(sys.modules, "resource", None)
+    model, history = fit(*quadratic(), num_iterations=0, options=SolverOptions(loop_order="insertion_first"))
+    assert model.n_neurons == 0
+    assert "process_peak_rss_bytes" not in history.run

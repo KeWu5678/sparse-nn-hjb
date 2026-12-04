@@ -19,7 +19,6 @@ import numpy as np
 import torch
 
 from pdap import History
-from pdap.config import resolve_model
 from pdap.data import ValueSampleNormalizer, file_sha256
 from pdap.eval import physical_prediction
 from pdap.models import SparseNetwork
@@ -130,8 +129,7 @@ def _network(config: dict[str, Any], history: History, iteration: int | None = N
     if model["kind"] != "signed":
         raise ValueError(f"unsupported saved model kind: {model['kind']!r}")
     input_dim = history.states[0]["inner_weight"].shape[1]
-    network = SparseNetwork(resolve_model(
-        {"activation": model["activation"], "power": model["power"]}, input_dim))
+    network = SparseNetwork(input_dim, activation=model["activation"], power=model["power"])
     history.restore(network, iteration)
     return network.eval()
 

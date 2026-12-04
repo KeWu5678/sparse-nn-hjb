@@ -4,9 +4,14 @@ import pytest
 import torch
 
 from pdap import PDAP
-from pdap.config import get_activation, make_penalty, resolve_model, validate_model_config
-from pdap.config.schema import TrainingConfig
-from pdap.models import SparseNetwork
+from pdap.models import (
+    SparseNetwork,
+    get_activation,
+    make_penalty,
+    model_spec,
+    validate_model_config,
+)
+from pdap.solver import SolverOptions
 
 
 def _atoms(n=4, d=2):
@@ -20,7 +25,7 @@ def _atoms(n=4, d=2):
 def test_exact_atom_assignment_preserves_rng_and_module_state():
     atoms = _atoms()
     rng = torch.random.get_rng_state().clone()
-    network = SparseNetwork(resolve_model({}, 2))
+    network = SparseNetwork(model_spec(2))
     network.set_atoms(*atoms)
 
     assert isinstance(network, torch.nn.Module)
@@ -38,7 +43,7 @@ def test_exact_atom_assignment_preserves_rng_and_module_state():
 
 def test_network_predicts_values_and_input_gradients():
     x = torch.randn(6, 2, dtype=torch.float64)
-    network = SparseNetwork(resolve_model({}, 2))
+    network = SparseNetwork(model_spec(2))
     network.set_atoms(*_atoms())
 
     value, gradient = network(x)
@@ -50,8 +55,8 @@ def test_network_predicts_values_and_input_gradients():
 
 @pytest.mark.parametrize("activation", ["relu", "relu2", "softplus"])
 def test_registered_callable_preserves_named_prediction_and_training(activation):
-    named_config = resolve_model({"activation": activation, "moment_order": 2.}, 2)
-    direct_config = resolve_model({"activation": get_activation(activation), "moment_order": 2.}, 2)
+    named_config = model_spec(2, activation=activation, moment_order=2.)
+    direct_config = model_spec(2, activation=get_activation(activation), moment_order=2.)
     validate_model_config(named_config)
     validate_model_config(direct_config)
     named, direct = SparseNetwork(named_config), SparseNetwork(direct_config)
@@ -67,7 +72,7 @@ def test_registered_callable_preserves_named_prediction_and_training(activation)
 
 
 def test_gradient_only_loss_backpropagates_to_coefficients_and_input_graph():
-    network = SparseNetwork(resolve_model({"power": 2., "loss_weights": (0., 1.)}, 2))
+    network = SparseNetwork(model_spec(2, power=2., loss_weights=(0., 1.)))
     network.set_atoms(
         torch.tensor([[2., -1.]], dtype=torch.float64),
         torch.tensor([.5], dtype=torch.float64),
@@ -94,7 +99,7 @@ def test_gradient_only_loss_backpropagates_to_coefficients_and_input_graph():
 
 
 def test_empty_support_predicts_and_prepares_zero_features():
-    network = SparseNetwork(resolve_model({}, 2))
+    network = SparseNetwork(model_spec(2))
     x = torch.ones(3, 2, dtype=torch.float64, requires_grad=True)
 
     value, gradient = network(x)
@@ -118,7 +123,7 @@ def test_empty_support_predicts_and_prepares_zero_features():
 
 
 def test_module_conversion_and_forward_gradients_follow_exact_atoms():
-    network = SparseNetwork(resolve_model({}, 2))
+    network = SparseNetwork(model_spec(2))
     assert network.c.dtype == network.inner_weight.dtype == network.inner_bias.dtype == torch.float64
     network.float()
     network.set_atoms(torch.tensor([[2., -1.]]), torch.tensor([.5]), torch.tensor([3.]))
@@ -134,12 +139,12 @@ def test_module_conversion_and_forward_gradients_follow_exact_atoms():
 
 
 def test_setting_and_pruning_atoms_preserves_float64_coefficients():
-    config = resolve_model({}, 2)
+    config = model_spec(2)
     network = SparseNetwork(config)
     W, b, _ = _atoms(n=2)
     c = torch.tensor([1.123456789012345, -1.0000000001], dtype=torch.float64)
     network.set_atoms(W, b, c)
-    trainer = PDAP(TrainingConfig(), make_penalty(config), network, None)
+    trainer = PDAP(SolverOptions(), make_penalty(config), network, None)
     assert trainer._prune() == 0
     for actual, expected in zip((network.inner_weight, network.inner_bias, network.c.detach()), (W, b, c)):
         torch.testing.assert_close(actual, expected, rtol=0, atol=0)
@@ -153,7 +158,7 @@ def test_setting_and_pruning_atoms_preserves_float64_coefficients():
     ({"activation": lambda x: x.square()}, "requires a registered activation"),
 ])
 def test_prediction_only_settings_remain_usable_without_training_validation(specifications, message):
-    config = resolve_model(specifications, 2)
+    config = model_spec(2, **specifications)
     network = SparseNetwork(config)
     network.set_atoms(
         torch.tensor([[1., 0.]], dtype=torch.float64),

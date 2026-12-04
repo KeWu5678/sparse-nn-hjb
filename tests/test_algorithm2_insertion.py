@@ -5,8 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.solver import insertion
 
 
@@ -23,7 +22,7 @@ def _insert(monkeypatch, config, profile, curvature=1.0):
 
 def test_q_half_insertion_minimizes_the_actual_objective_increment(monkeypatch) -> None:
     """For P=4.25, A=alpha=1, the exact nonzero minimizer is c=-4."""
-    config = resolve_model({"alpha": 1.0, "power": 3.0, "insertion": "finite_step"}, 1)
+    config = model_spec(1, alpha=1.0, power=3.0, insertion="finite_step")
     validate_model_config(config)
     result = _insert(monkeypatch, config, 4.25)
 
@@ -35,7 +34,7 @@ def test_q_half_insertion_minimizes_the_actual_objective_increment(monkeypatch) 
 
 
 def test_q_two_thirds_insertion_minimizes_the_actual_objective_increment(monkeypatch) -> None:
-    config = resolve_model({"alpha": 1.5, "power": 2.0, "insertion": "finite_step"}, 1)
+    config = model_spec(1, alpha=1.5, power=2.0, insertion="finite_step")
     validate_model_config(config)
     result = _insert(monkeypatch, config, 8.5)
 
@@ -51,7 +50,7 @@ def test_q_two_thirds_insertion_minimizes_the_actual_objective_increment(monkeyp
 
 
 def test_q_one_insertion_keeps_the_soft_threshold_rule(monkeypatch) -> None:
-    config = resolve_model({"alpha": 1.0, "loss_weights": (2., 1.), "insertion": "finite_step"}, 1)
+    config = model_spec(1, alpha=1.0, loss_weights=(2., 1.), insertion="finite_step")
     validate_model_config(config)
     result = _insert(monkeypatch, config, -3.0, curvature=2.0)
 
@@ -69,7 +68,7 @@ def test_q_one_insertion_keeps_the_soft_threshold_rule(monkeypatch) -> None:
 def test_fractional_insertion_rejects_a_global_proximal_tie(
     monkeypatch, profile: float, alpha: float, q: float
 ) -> None:
-    config = resolve_model({"alpha": alpha, "power": 2.0 / q - 1.0, "insertion": "finite_step"}, 1)
+    config = model_spec(1, alpha=alpha, power=2.0 / q - 1.0, insertion="finite_step")
     validate_model_config(config)
     assert _insert(monkeypatch, config, profile).shape == (0,)
 
@@ -79,9 +78,12 @@ def test_fractional_insertion_rejects_a_global_proximal_tie(
     (1e-20, 1., 2e-20, -1.9999999959435182e-40),
 ])
 def test_insertion_preserves_the_power_prox_and_exact_tiny_penalty(monkeypatch, alpha, power, profile, expected):
-    config = resolve_model({
-        "alpha": alpha, "power": power, "loss_weights": (1e20, 1.), "insertion": "finite_step",
-    }, 1)
+    config = model_spec(
+        1, alpha=alpha,
+        power=power,
+        loss_weights=(1e20, 1.),
+        insertion="finite_step",
+    )
     validate_model_config(config)
     result = _insert(monkeypatch, config, profile, curvature=1e20)
     assert result.shape == (1,)

@@ -20,6 +20,7 @@ import random
 import re
 import secrets
 import sys
+from dataclasses import fields
 from datetime import datetime
 from pathlib import Path
 
@@ -43,25 +44,19 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks.region_eval import region_metrics
-from experiments.config import ExperimentConfig
+from experiments.config import ExperimentConfig, model_arguments
 from experiments.logging import configure_logging
 from experiments.tracking import git_tags, log_config, log_fit, require_tracking_store
-from pdap import PDAP, History
-from pdap.config import (
-    make_penalty,
-    resolve_model,
-    validate_model_config,
-    validate_optimizer_config,
-)
+from pdap import fit
 from pdap.data import (
     file_sha256,
     load_arrays,
     load_value_samples,
-    make_dataloaders,
     normalize_value_samples,
+    split_value_samples,
 )
 from pdap.models import SparseNetwork
-from pdap.training import run_training
+from pdap.solver import SolverOptions
 from scripts.paths import DATA_DIR
 
 logger = structlog.get_logger(__name__)
@@ -114,45 +109,30 @@ def _tracked_experiment(cfg: DictConfig, hydra_cfg, run_name: str) -> str:
 def _run_experiment(cfg: DictConfig) -> None:
     """Train the configured model and record its results in the active MLflow run."""
     set_seed(cfg.env.seed)
-    validate_optimizer_config(cfg.training)
     mlflow.set_tags(provenance_tags(cfg))
 
-    # Data preprocessing is external to the network. The trainer holds only
-    # configuration and returns a History.
+    model = model_arguments(OmegaConf.to_container(cfg.model, resolve=True))
     samples = load_value_samples(DATA_DIR / cfg.data.path)
     data, normalizer = normalize_value_samples(samples) if cfg.data.normalize else (samples, None)
-    input_dim = data.x.shape[1]
-    logger.info("data_loaded", path=cfg.data.path, input_dim=input_dim)
-    model_config = resolve_model(cfg.model, input_dim)
-    validate_model_config(model_config)
-
-    history = _train(cfg, model_config, data, normalizer)
+    train, valid = split_value_samples(data, cfg.data.train_fraction)
+    logger.info("data_loaded", path=cfg.data.path, input_dim=data.x.shape[1])
+    options = SolverOptions(**{f.name: cfg.training[f.name] for f in fields(SolverOptions)})
+    network, history = fit(
+        *train, validation_data=valid, normalizer=normalizer, options=options,
+        num_iterations=cfg.training.num_iterations, display_every=cfg.training.display_every,
+        **model,
+    )
     summary = history.summary()
     logger.info(
         "evaluation_summary", best_iteration=summary["best_iteration"],
         neurons=summary["neurons"], rel_l2_val=summary["rel_l2_val"],
         rel_grad_val=summary["rel_grad_val"], rel_h1_val=summary["rel_h1_val"],
     )
-    extra = _evaluate_regions(cfg, model_config, history, samples, normalizer)
+    extra = _evaluate_regions(cfg, network, samples, normalizer)
     log_fit(history, normalizer=normalizer, extra=extra)
 
 
-def _train(cfg: DictConfig, model_config: dict, data, normalizer) -> History:
-    train_loader, valid_loader = make_dataloaders(
-        data, cfg.data.train_fraction, seed=cfg.env.seed,
-    )
-    network = SparseNetwork(model_config)
-    penalty = make_penalty(model_config)
-    trainer = PDAP(cfg.training, penalty, network, train_loader, insertion=model_config["insertion"])
-    return run_training(
-        trainer, valid_loader,
-        num_iterations=cfg.training.num_iterations,
-        display_every=cfg.training.display_every,
-        normalizer=normalizer,
-    )
-
-
-def _evaluate_regions(cfg: DictConfig, model_config: dict, history: History, samples, normalizer) -> dict:
+def _evaluate_regions(cfg: DictConfig, network: SparseNetwork, samples, normalizer) -> dict:
     """Regional errors of the selected checkpoint, when ``eval.kind=region_split``.
 
     The default ``global`` evaluation adds nothing. ``region_split`` (pendulum,
@@ -164,7 +144,6 @@ def _evaluate_regions(cfg: DictConfig, model_config: dict, history: History, sam
         return {}
     if not cfg.eval.eval_pool:
         raise ValueError("eval.kind=region_split requires eval.eval_pool")
-    network = history.restore(SparseNetwork(model_config))
     pool = load_arrays(DATA_DIR / cfg.eval.eval_pool, "x", "v", "dv", "distance")
     distance = (load_arrays(DATA_DIR / cfg.eval.distance_cache, "distance")["distance"]
                 if cfg.eval.distance_cache else None)

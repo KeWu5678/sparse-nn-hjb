@@ -4,6 +4,8 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
+from .arguments import DEFAULT_ACTIVATION, DEFAULT_POWER, Activation, ResolvedModel, model_spec
+
 
 class SparseNetwork(nn.Module):
     """Own the sparse network and its data fitting without owning samples."""
@@ -11,8 +13,18 @@ class SparseNetwork(nn.Module):
     inner_weight: Tensor
     inner_bias: Tensor
 
-    def __init__(self, config) -> None:
+    def __init__(
+        self, input_dim: int | ResolvedModel, *, activation: Activation = DEFAULT_ACTIVATION,
+        power: float = DEFAULT_POWER,
+    ) -> None:
+        """Build a predictor by input dimension, or use a resolved fitting objective."""
         super().__init__()
+        if isinstance(input_dim, dict):
+            if activation != DEFAULT_ACTIVATION or power != DEFAULT_POWER:
+                raise TypeError("a resolved model already specifies activation and power")
+            config = input_dim
+        else:
+            config = model_spec(input_dim, activation=activation, power=power)
         self.activation_name = config["activation_name"]
         self.activation = config["activation"]
         self.use_sphere = config["use_sphere"]

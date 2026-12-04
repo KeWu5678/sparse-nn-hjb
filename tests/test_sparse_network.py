@@ -4,11 +4,16 @@ import pytest
 import torch
 from ssn_test_problem import coefficient_problem, correction_optimizer
 
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.activations import ACTIVATIONS
 from pdap.data import make_dataloader
 from pdap.eval import evaluate_checkpoint
-from pdap.models import LogPenalty, SparseNetwork
+from pdap.models import (
+    LogPenalty,
+    SparseNetwork,
+    make_penalty,
+    model_spec,
+    validate_model_config,
+)
+from pdap.models.activations import ACTIVATIONS
 from pdap.models.penalty import _phi
 
 
@@ -19,10 +24,8 @@ def _samples():
     return X, V, dV
 
 
-def _network(activation="relu", power=1.0, **specifications):
-    config = resolve_model({
-        "activation": activation, "power": power, "moment_order": 2.0, **specifications,
-    }, 2)
+def _network(activation="relu", power=1.0, moment_order=2.0, **specifications):
+    config = model_spec(2, activation=activation, power=power, moment_order=moment_order, **specifications)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(
@@ -83,7 +86,7 @@ def test_sparsity_functional_remains_unweighted(alpha):
 def test_validated_power_selects_the_proximal_map_and_derivative(
     power, exponent, alpha, value, expected, derivative,
 ):
-    config = resolve_model({"power": power, "alpha": alpha}, 2)
+    config = model_spec(2, power=power, alpha=alpha)
     network = SparseNetwork(config)
     assert network.penalty_exponent == exponent
     penalty = make_penalty(config)
@@ -146,7 +149,7 @@ def test_samples_define_the_objective_and_its_derivatives(activation, power, gam
 def test_one_network_handles_empty_and_replaced_supports():
     data = _samples()
     loader = make_dataloader(data)
-    config = resolve_model({"activation": "softplus", "alpha": 0.01, "moment_order": 2.0}, 2)
+    config = model_spec(2, activation="softplus", alpha=0.01, moment_order=2.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     penalty = make_penalty(config)

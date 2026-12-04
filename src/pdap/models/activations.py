@@ -1,17 +1,7 @@
-"""Canonical activation registry + resolver.
+"""Activation functions and their geometry for PDAP insertion.
 
-The ``ACTIVATIONS`` table maps a name to a ``(callable, use_sphere)`` tuple. The
-config stores the activation as a **string** (OmegaConf holds only primitives);
-:func:`get_activation` resolves it to the callable and :func:`get_use_sphere`
-resolves it to the geometry flag at build time.
-
-``use_sphere`` records whether candidate directions are sampled on S^d — valid
-only for positively-homogeneous activations (relu, abs, relu2, ...). It lives
-*with* the activation here so each entry self-documents its geometry; there is no
-separate ``model.use_sphere`` config field.
-
-This module is the single home of the registry. Hydra model configs resolve
-activation names here instead of carrying local dictionaries.
+Each registry entry pairs a callable with a flag indicating sphere sampling.
+The growth constants used to bound a nonhomogeneous search live here as well.
 """
 
 from __future__ import annotations
@@ -407,6 +397,21 @@ def _lookup(name: str) -> tuple[Callable, bool]:
     return ACTIVATIONS[name]
 
 
+def resolve_activation(
+    activation: str | Callable[[torch.Tensor], torch.Tensor],
+) -> tuple[str | None, Callable[[torch.Tensor], torch.Tensor], bool]:
+    """Recover the registered name, callable and search geometry, when available."""
+    if isinstance(activation, str):
+        fn, sphere = _lookup(activation)
+        return activation, fn, sphere
+    if not callable(activation):
+        raise TypeError("activation must be a registry name or callable")
+    for name, (fn, sphere) in ACTIVATIONS.items():
+        if activation is fn:
+            return name, fn, sphere
+    return None, activation, False
+
+
 def get_activation(name: str) -> Callable[[torch.Tensor], torch.Tensor]:
     """Resolve a registry name to its activation callable."""
     return _lookup(name)[0]
@@ -429,4 +434,5 @@ __all__ = [
     "get_growth",
     "get_use_sphere",
     "matern52",
+    "resolve_activation",
 ]

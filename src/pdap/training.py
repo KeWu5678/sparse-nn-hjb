@@ -9,7 +9,6 @@ RSS of this process, including earlier work, not a peak attributable to PDAP.
 from __future__ import annotations
 
 import logging
-import resource
 import sys
 from collections.abc import Callable
 from functools import partial
@@ -21,8 +20,12 @@ from .data import ValueSampleNormalizer
 from .eval import evaluate_checkpoint
 from .models import Penalty, SparseNetwork
 from .solver import PDAP, History
+from .ssn.options import check_count
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_NUM_ITERATIONS = 10
+DEFAULT_DISPLAY_EVERY = 2
 
 _COUNTERS = {
     "searches": "total_insertion_searches",
@@ -39,7 +42,7 @@ def run_training(
     *,
     num_iterations: int,
     normalizer: ValueSampleNormalizer | None = None,
-    display_every: int = 2,
+    display_every: int = DEFAULT_DISPLAY_EVERY,
 ) -> History:
     """Run an outer-iteration budget with separate measurement and recording.
 
@@ -51,6 +54,9 @@ def run_training(
     where N is ``display_every``. Nonpositive N suppresses periodic progress;
     the terminal summary is still logged. All checkpoints are evaluated and saved.
     """
+    check_count("num_iterations", num_iterations)
+    if type(display_every) is not int:
+        raise ValueError("display_every must be an integer")
     network, train_loader = pdap.network, pdap.train_loader
     history = History(stop_reason="iteration_budget")
     history.run = dict.fromkeys(_COUNTERS.values(), 0)
@@ -90,7 +96,9 @@ def run_training(
     if not history.rows:
         record(diagnostics)
     history.run["final_neurons"] = network.n_neurons
-    history.run["process_peak_rss_bytes"] = _process_peak_rss_bytes()
+    peak_rss = _process_peak_rss_bytes()
+    if peak_rss is not None:
+        history.run["process_peak_rss_bytes"] = peak_rss
     best = history.rows[history.best_iteration]
     logger.info(
         "training_finished",
@@ -148,7 +156,11 @@ def _record(
         )
 
 
-def _process_peak_rss_bytes() -> int:
+def _process_peak_rss_bytes() -> int | None:
     """Convert the process lifetime RSS high-water mark to bytes on macOS/Linux."""
+    try:
+        import resource
+    except ImportError:
+        return None
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return int(peak if sys.platform == "darwin" else peak * 1024)
