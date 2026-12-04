@@ -13,6 +13,15 @@ scripts/init.sh
 This installs the Python environment with `uv` and starts the local MLflow
 server in Docker. The study runner records each fit in MLflow.
 
+Each preset reads its datasets from `rawdata/data/`, at the paths in
+`experiments/conf/data/*.yaml`. To generate a missing dataset, follow the open-loop guide
+for [VDP](00_openloop/vdp/README.md),
+[pendulum](00_openloop/pendulum/README.md), or
+[Allen–Cahn](00_openloop/allen_cahn/README.md).
+
+The default `log_penalty` sweep uses both Van der Pol and pendulum. Configure
+both dataset paths and the pendulum evaluation pool and distance cache before running it.
+
 ## 2. Run a preset
 
 ```sh
@@ -31,12 +40,6 @@ make sweep EXPERIMENT=log_penalty
 | `oversampling_gaussian` | 12 | pendulum sampling variants |
 | `oversampling_relu2` | 12 | pendulum sampling variants |
 | `higher_dim_*` | 500 | [Allen–Cahn at 6 and 10 dimensions](03_high_dimensional/README.md) |
-
-A preset reads its datasets from `rawdata/data/`, at the paths in
-`experiments/conf/data/*.yaml`. To generate a missing dataset, follow the open-loop guide
-for [VDP](00_openloop/vdp/README.md),
-[pendulum](00_openloop/pendulum/README.md), or
-[Allen–Cahn](00_openloop/allen_cahn/README.md).
 
 ## 3. Read the results
 
