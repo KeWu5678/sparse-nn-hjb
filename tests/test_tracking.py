@@ -68,6 +68,40 @@ def test_git_tags_name_the_checked_out_commit_and_uncommitted_changes(tmp_path):
     assert git_tags(tmp_path)["git_dirty"] == "true"
 
 
+def test_held_out_target_cannot_change_training_tensors_or_saved_scales(tmp_path, monkeypatch, tracking_store):
+    runner = load_train_module()
+    cfg = OmegaConf.structured(ExperimentConfig())
+    cfg.env.seed = 7
+    cfg.data.train_fraction = 0.8
+    cfg.data.normalize = True
+    cfg.training.loop_order = "insertion_first"
+    cfg.training.num_iterations = 0
+    hydra_cfg = OmegaConf.create({"runtime": {"output_dir": str(tmp_path)}})
+    train_tensors = []
+    saved_scales = []
+    fit = runner.fit
+
+    def observe_fit(x, v, dv, **kwargs):
+        train_tensors.append((x, v, dv))
+        return fit(x, v, dv, **kwargs)
+
+    monkeypatch.setattr(runner, "fit", observe_fit)
+    x = np.arange(1., 6.).reshape(-1, 1)
+    for held_out_target in (25., 2500.):
+        v = x ** 2
+        v[-1] = held_out_target  # Seed 7 holds out the fifth row.
+        path = tmp_path / f"samples_{held_out_target}.npz"
+        np.savez(path, x=x, v=v, dv=2 * x)
+        cfg.data.path = str(path)
+        run_id = runner._tracked_experiment(cfg, hydra_cfg, path.stem)
+        artifact = tracking_store.download_artifacts(run_id, "normalization.json", str(tmp_path))
+        saved_scales.append(json.loads(Path(artifact).read_text()))
+
+    for before, after in zip(*train_tensors, strict=True):
+        torch.testing.assert_close(before, after, rtol=0, atol=0)
+    assert saved_scales == [{"x_scale": [4.], "v_scale": 16.}] * 2
+
+
 @pytest.mark.parametrize("normalize", [True, False])
 def test_training_records_its_fit_in_mlflow_and_reloads_it(
     tmp_path, monkeypatch, caplog, capsys, tracking_store, normalize,
@@ -151,7 +185,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     x, v, dv = (torch.from_numpy(arrays[key][:1]) for key in ("x", "v", "dv"))
     saved = load_mlflow_run(run.info.run_id)
     if normalize:
-        restored = ValueSampleNormalizer(torch.tensor([2., 4.], dtype=torch.float64), 8.)
+        restored = ValueSampleNormalizer(torch.tensor([1., 3.], dtype=torch.float64), 4.)
         torch.testing.assert_close(saved.normalizer.x_scale, restored.x_scale)
         assert saved.normalizer.v_scale == restored.v_scale
         x = x / restored.x_scale

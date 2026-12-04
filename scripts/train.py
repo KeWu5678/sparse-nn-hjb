@@ -106,9 +106,11 @@ def _run_experiment(cfg: DictConfig) -> None:
 
     model = model_arguments(OmegaConf.to_container(cfg.model, resolve=True))
     samples = load_tensors(DATA_DIR / cfg.data.path)
-    normalizer = ValueSampleNormalizer.fit(samples) if cfg.data.normalize else None
-    data = normalizer.normalize(samples) if normalizer is not None else samples
-    train, valid = split_value_samples(data, cfg.data.train_fraction, seed=cfg.env.seed)
+    train, valid = split_value_samples(samples, cfg.data.train_fraction, seed=cfg.env.seed)
+    normalizer = None
+    if cfg.data.normalize:
+        normalizer = ValueSampleNormalizer.fit(train)
+        train, valid = normalizer.normalize(train), normalizer.normalize(valid)
     logger.info("data_loaded", path=cfg.data.path, input_dim=samples[0].shape[1])
     options = SolverOptions(**{f.name: cfg.training[f.name] for f in fields(SolverOptions)})
     network, history = fit(

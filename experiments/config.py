@@ -56,8 +56,9 @@ class DataConfig:
     The experiment runner resolves relative paths under ``rawdata/data``.
     Absolute paths select datasets elsewhere.
     A PyTorch permutation seeded with ``env.seed`` selects the ``train_fraction``
-    of rows used for training. Enabling ``normalize`` applies max-absolute
-    scaling to inputs and values, transforming gradients by the chain rule.
+    of rows used for training. If ``normalize`` is enabled, the runner fits
+    max-absolute scales on those rows and applies them to both splits,
+    transforming the gradients by the chain rule.
     """
 
     path: str = "VDP_20260924_62305c7ac2534952a7c85d6c4656a491/VDP_pmp_grid_30x30_20260924.npz"
