@@ -12,7 +12,7 @@ from omegaconf import OmegaConf
 from experiments.config import ExperimentConfig, ModelConfig, model_arguments
 from experiments.paths import DATA_DIR
 from pdap import PDAP
-from pdap.data import load_value_samples
+from pdap.io import load_tensors
 from pdap.models import (
     SparseNetwork,
     get_activation,
@@ -145,8 +145,8 @@ def test_construct_network_from_loaded_dataset() -> None:
         cfg = compose(config_name="config", overrides=["env.verbose=false"])
     if not (DATA_DIR / cfg.data.path).exists():
         pytest.skip(f"dataset not present (rawdata/ is gitignored): {cfg.data.path}")
-    data = load_value_samples(DATA_DIR / cfg.data.path)
-    model_config = model_spec(data.x.shape[1], **model_arguments(cfg.model))
+    x, _, _ = load_tensors(DATA_DIR / cfg.data.path)
+    model_config = model_spec(x.shape[1], **model_arguments(cfg.model))
     validate_model_config(model_config)
     model = SparseNetwork(model_config)
     assert model.input_dim == 2

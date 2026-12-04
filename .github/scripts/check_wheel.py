@@ -6,7 +6,7 @@ from importlib.util import find_spec
 import torch
 
 from pdap import fit
-from pdap.data import load_value_samples
+from pdap.io import load_tensors
 
 assert {path.parts[0] for path in files("pdap") if path.suffix == ".py"} == {"pdap"}
 assert find_spec("pdap.config") is None
@@ -14,7 +14,7 @@ for optional in ("numpy", "hydra", "mlflow", "jupyter_core", "ipykernel", "pytes
     assert find_spec(optional) is None, f"Base installation unexpectedly includes {optional}"
 
 try:
-    load_value_samples("samples.npz")
+    load_tensors("samples.npz")
 except ModuleNotFoundError as error:
     assert error.name == "numpy" and "pdap[data]" in str(error)
 else:

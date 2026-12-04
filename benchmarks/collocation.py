@@ -11,7 +11,7 @@ from numpy.polynomial.legendre import leggauss
 from scipy.integrate import solve_bvp
 from scipy.optimize import OptimizeResult
 
-from pdap.data import ValueSamples
+from .samples import ValueSamples
 
 
 class PontryaginProblem(Protocol):

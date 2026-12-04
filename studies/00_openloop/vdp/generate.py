@@ -27,6 +27,7 @@ if str(REPO_ROOT) not in sys.path:
 import matplotlib as mpl
 
 mpl.use("Agg")
+from benchmarks.samples import ValueSamples  # noqa: E402
 from experiments.paths import DATA_DIR  # noqa: E402
 from experiments.plots import (  # noqa: E402
     plot_value_scatter3d,
@@ -34,7 +35,6 @@ from experiments.plots import (  # noqa: E402
     save_figure,
     style_vdp_reference_axes,
 )
-from pdap.data import load_value_samples  # noqa: E402
 
 _CFG = yaml.safe_load((REPO_ROOT / "experiments/conf/data/vdp.yaml").read_text())
 DATA = DATA_DIR / _CFG["data"]["path"]
@@ -42,7 +42,7 @@ FIG = REPO_ROOT / "paper" / "plot"
 
 
 def main() -> int:
-    dataset = load_value_samples(DATA)
+    dataset = ValueSamples.load_npz(DATA)
 
     fig, ax = plot_value_scatter3d(dataset, title="", show=False, colorbar=False, azim=-105.0)
     style_vdp_reference_axes(ax, np.asarray(dataset.x))

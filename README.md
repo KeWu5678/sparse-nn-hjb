@@ -33,8 +33,14 @@ training objective. Inspect `history.summary()` for fit errors and neuron count.
 
 For NumPy datasets, install the `data` extra with `python -m pip install ".[data]"`
 or `uv sync --locked --no-dev --extra data`. The `experiments` extra includes it.
-Load your NPY or NPZ file with `pdap.data.load_value_samples(path)`, then call
-`fit(*to_tensors(samples))` with `to_tensors` from `pdap.data`.
+The reader returns the three CPU float64 tensors expected by `fit()`.
+
+```python
+from pdap.io import load_tensors
+
+x, values, gradients = load_tensors("samples.npz")
+model, history = fit(x, values, gradients)
+```
 
 ## How PDAP works
 

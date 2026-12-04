@@ -248,6 +248,21 @@ def to_tensors(samples: ValueSamples, rows: np.ndarray | slice = slice(None)) ->
     )
 
 
+def validate_sample_shapes(samples: TensorSamples) -> None:
+    """Require nonempty, aligned x (N, d), v (N, 1), and dv (N, d)."""
+    x, v, dv = samples
+    if x.ndim != 2:
+        raise ValueError(f"x must have shape (N, d), got {x.shape}")
+    if x.shape[1] == 0:
+        raise ValueError("the input dimension must be positive")
+    if x.shape[0] == 0:
+        raise ValueError("value samples must be non-empty")
+    if v.shape != (x.shape[0], 1):
+        raise ValueError(f"v must have shape ({x.shape[0]}, 1), got {v.shape}")
+    if dv.shape != x.shape:
+        raise ValueError(f"dv must have shape {x.shape}, got {dv.shape}")
+
+
 def make_dataloader(
     samples: TensorSamples,
     *,
@@ -262,18 +277,10 @@ def make_dataloader(
     iterator creation and worker seeding from consuming the optimizer's global
     PyTorch random stream.
     """
-    x, v, dv = samples
-    if x.ndim != 2:
-        raise ValueError(f"x must have shape (N, d), got {x.shape}")
-    if x.shape[0] == 0:
-        raise ValueError("value samples must be non-empty")
-    if v.shape != (x.shape[0], 1):
-        raise ValueError(f"v must have shape ({x.shape[0]}, 1), got {v.shape}")
-    if dv.shape != x.shape:
-        raise ValueError(f"dv must have shape {x.shape}, got {dv.shape}")
+    validate_sample_shapes(samples)
     return DataLoader(
         TensorDataset(*samples),
-        batch_size=x.shape[0] if batch_size is None else batch_size,
+        batch_size=len(samples[0]) if batch_size is None else batch_size,
         shuffle=False,
         drop_last=False,
         num_workers=num_workers,
