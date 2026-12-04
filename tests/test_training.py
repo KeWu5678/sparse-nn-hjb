@@ -14,7 +14,7 @@ from pdap.solver import SolverOptions
 from pdap.ssn import SSN
 
 
-def _case(monkeypatch, *, order="insertion_first", accepted=(True,)):
+def _case(monkeypatch, *, order="insertion_first", accepted=(True,), **options):
     from pdap.models import SparseNetwork, make_penalty
 
     config = model_spec(1, alpha=0.0)
@@ -23,7 +23,8 @@ def _case(monkeypatch, *, order="insertion_first", accepted=(True,)):
     x = torch.tensor([[0.25], [0.75]], dtype=torch.float64)
     loader = make_dataloader((x, x.clone(), torch.ones_like(x)))
     penalty = make_penalty(config)
-    pdap = PDAP(SolverOptions(loop_order=order, fit_outer_iterations=0), penalty, network, loader)
+    options = SolverOptions(**{"loop_order": order, "fit_outer_iterations": 0, **options})
+    pdap = PDAP(options, penalty, network, loader)
     searches = iter(accepted)
     search_number = count(1)
 
@@ -56,10 +57,14 @@ def test_step_completes_optimization_without_quality_evaluation(monkeypatch):
     assert evaluate_checkpoint(network, pdap.penalty, loader)["objective_train"] == 0.0
 
 
+def test_step_prunes_coefficients_at_the_tolerance(monkeypatch):
+    network, _, pdap = _case(monkeypatch, prune_amp_tol=1.)  # The inserted coefficient is exactly 1.
+    assert pdap.step()["pruned"] == 1
+    assert network.n_neurons == 0
+
+
 def test_ssn_trial_failure_and_final_acceptance_reach_history_and_run_totals(monkeypatch):
-    network, loader, pdap = _case(monkeypatch)
-    pdap.fit_outer_iterations = 4
-    pdap.solver["method"] = "steihaug_cg"
+    network, loader, pdap = _case(monkeypatch, fit_outer_iterations=4, method="steihaug_cg")
     trials = 0
 
     def scripted_correction(params, penalty, hess_obj, **options):
