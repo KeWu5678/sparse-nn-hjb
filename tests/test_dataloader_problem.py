@@ -190,24 +190,33 @@ def test_pdap_records_one_full_data_result_per_outer_iteration(batch_size):
         assert loss == pytest.approx(float(fitting + penalty), rel=1e-12)
 
 
-def test_logging_accepts_a_finite_loader_without_a_sample_count():
+def test_training_materializes_finite_loaders_once():
     class Samples(IterableDataset):
-        def __iter__(self):
-            x = torch.zeros(2, 1, dtype=torch.float64)
-            return iter(zip(x, x, x))
+        def __init__(self):
+            self.passes = 0
 
+        def __iter__(self):
+            self.passes += 1
+            x = torch.arange(1, 5, dtype=torch.float64).reshape(-1, 1)
+            return iter(zip(x, x.square(), 2 * x))
+
+    torch.manual_seed(41)
     config = model_spec(1)
     validate_model_config(config)
     network = SparseNetwork(config)
-    loader = DataLoader(Samples(), batch_size=2, generator=torch.Generator().manual_seed(0))
+    train, valid = Samples(), Samples()
+    loader = DataLoader(train, batch_size=2, generator=torch.Generator().manual_seed(0))
     history = run_training(
         PDAP(
-            SolverOptions(num_of_initial_pts=1), make_penalty(config), network, loader,
+            SolverOptions(num_of_initial_pts=4, lbfgs_steps=5), make_penalty(config), network, loader,
             insertion=config["insertion"],
         ),
-        num_iterations=0,
+        DataLoader(valid, batch_size=1, generator=torch.Generator().manual_seed(1)),
+        num_iterations=2,
     )
-    assert [row["objective_train"] for row in history.rows] == [0.]
+    assert len(history.rows) == 2
+    assert history.rows[-1]["objective_train"] <= history.rows[0]["objective_train"]
+    assert train.passes == valid.passes == 1
 
 
 @pytest.mark.parametrize("drop_last", [False, True])

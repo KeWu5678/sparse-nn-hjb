@@ -16,8 +16,8 @@ from time import perf_counter
 
 from torch.utils.data import DataLoader
 
-from .data import ValueSampleNormalizer
-from .eval import evaluate_checkpoint
+from .data import TensorSamples, ValueSampleNormalizer
+from .eval import evaluate_checkpoint, evaluation_splits
 from .models import Penalty, SparseNetwork
 from .solver import PDAP, History
 from .ssn.options import check_count
@@ -38,7 +38,7 @@ _COUNTERS = {
 
 def run_training(
     pdap: PDAP,
-    valid_loader: DataLoader | None = None,
+    valid_loader: TensorSamples | DataLoader | None = None,
     *,
     num_iterations: int,
     normalizer: ValueSampleNormalizer | None = None,
@@ -57,7 +57,8 @@ def run_training(
     check_count("num_iterations", num_iterations)
     if type(display_every) is not int:
         raise ValueError("display_every must be an integer")
-    network, train_loader = pdap.network, pdap.train_loader
+    network = pdap.network
+    train, valid = evaluation_splits(pdap.train_data, valid_loader)
     history = History(stop_reason="iteration_budget")
     history.run = dict.fromkeys(_COUNTERS.values(), 0)
     history.run.update(
@@ -65,7 +66,7 @@ def run_training(
         solver_seconds=0.0, evaluation_seconds=0.0,
     )
     record = partial(
-        _record, network, pdap.penalty, train_loader, valid_loader, normalizer, history,
+        _record, network, pdap.penalty, train, valid, normalizer, history,
         display_every=display_every,
     )
     diagnostics = {}
@@ -131,13 +132,13 @@ def _measure(
 
 
 def _record(
-    network: SparseNetwork, penalty: Penalty, train_loader: DataLoader,
-    valid_loader: DataLoader | None, normalizer: ValueSampleNormalizer | None,
+    network: SparseNetwork, penalty: Penalty, train: TensorSamples,
+    valid: TensorSamples, normalizer: ValueSampleNormalizer | None,
     history: History, diagnostics: dict, display_every: int,
 ) -> None:
     """Evaluate the current state before capturing its checkpoint."""
     started = perf_counter()
-    row = evaluate_checkpoint(network, penalty, train_loader, valid_loader, normalizer)
+    row = evaluate_checkpoint(network, penalty, train, valid, normalizer)
     elapsed = perf_counter() - started
     history.run["evaluation_seconds"] += elapsed
     history.record(network, row, {**diagnostics, "evaluation_seconds": elapsed})

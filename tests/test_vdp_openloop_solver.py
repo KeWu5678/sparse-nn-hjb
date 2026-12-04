@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from benchmarks.collocation import CollocationConfig, CollocationSolver
+from benchmarks.samples import ValueSamples
 from benchmarks.vdp import VdpOptimalControlProblem
-from pdap.data import load_value_samples
 
 ROOT = Path(__file__).resolve().parents[1]
 # Tight settings for checking labels against independent finite differences.
@@ -95,7 +95,7 @@ def test_generator_publishes_one_complete_dated_dataset(tmp_path) -> None:
     assert sorted(path.name for path in run_dir.iterdir()) == [
         "VDP_pmp_grid_2x2_20260605.npz", "VDP_pmp_meta_grid_2x2_20260605.json",
     ]
-    loaded = load_value_samples(run_dir / "VDP_pmp_grid_2x2_20260605.npz")
+    loaded = ValueSamples.load_npz(run_dir / "VDP_pmp_grid_2x2_20260605.npz")
     assert loaded.x.shape == (4, 2)
     assert loaded.v.ndim == 1
     assert loaded.dv.shape == loaded.x.shape

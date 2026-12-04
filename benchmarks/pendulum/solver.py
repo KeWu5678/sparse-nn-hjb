@@ -24,7 +24,8 @@ from benchmarks.pendulum.trajectories import (
     integrate_pmp_trajectory,
     uniform_boundary_angles,
 )
-from pdap.data import ValueSamples
+
+from ..samples import ValueSamples
 
 
 @dataclass(frozen=True)

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import re
 import secrets
 import sys
@@ -33,7 +32,6 @@ if hasattr(argparse.ArgumentParser, "_check_help"):
 
 import hydra
 import mlflow
-import numpy as np
 import structlog
 import torch
 from hydra.core.config_store import ConfigStore
@@ -49,13 +47,8 @@ from experiments.logging import configure_logging
 from experiments.paths import DATA_DIR
 from experiments.tracking import git_tags, log_config, log_fit, require_tracking_store
 from pdap import fit
-from pdap.data import (
-    file_sha256,
-    load_arrays,
-    load_value_samples,
-    normalize_value_samples,
-    split_value_samples,
-)
+from pdap.data import ValueSampleNormalizer, file_sha256, split_value_samples
+from pdap.io import load_arrays, load_tensors
 from pdap.models import SparseNetwork
 from pdap.solver import SolverOptions
 
@@ -108,14 +101,17 @@ def _tracked_experiment(cfg: DictConfig, hydra_cfg, run_name: str) -> str:
 
 def _run_experiment(cfg: DictConfig) -> None:
     """Train the configured model and record its results in the active MLflow run."""
-    set_seed(cfg.env.seed)
+    torch.manual_seed(cfg.env.seed)
     mlflow.set_tags(provenance_tags(cfg))
 
     model = model_arguments(OmegaConf.to_container(cfg.model, resolve=True))
-    samples = load_value_samples(DATA_DIR / cfg.data.path)
-    data, normalizer = normalize_value_samples(samples) if cfg.data.normalize else (samples, None)
-    train, valid = split_value_samples(data, cfg.data.train_fraction)
-    logger.info("data_loaded", path=cfg.data.path, input_dim=data.x.shape[1])
+    samples = load_tensors(DATA_DIR / cfg.data.path)
+    train, valid = split_value_samples(samples, cfg.data.train_fraction, seed=cfg.env.seed)
+    normalizer = None
+    if cfg.data.normalize:
+        normalizer = ValueSampleNormalizer.fit(train)
+        train, valid = normalizer.normalize(train), normalizer.normalize(valid)
+    logger.info("data_loaded", path=cfg.data.path, input_dim=samples[0].shape[1])
     options = SolverOptions(**{f.name: cfg.training[f.name] for f in fields(SolverOptions)})
     network, history = fit(
         *train, validation_data=valid, normalizer=normalizer, options=options,
@@ -203,12 +199,6 @@ def provenance_tags(cfg: DictConfig) -> dict[str, str]:
         for name in ("eval_pool", "distance_cache"):
             tags[f"{name}_sha256"] = file_sha256(DATA_DIR / cfg.eval[name])
     return tags
-
-
-def set_seed(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
 
 
 def _slug(value: object) -> str:

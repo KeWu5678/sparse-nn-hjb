@@ -45,7 +45,14 @@ make sweep EXPERIMENT=log_penalty
 
 Open the dashboard at <http://127.0.0.1:5000>. Each job is one MLflow run with
 its configuration, dataset hashes, errors in physical coordinates, and the fit
-as `history.pt`. Every run uses seed 42 and a 90/10 training/validation split.
+as `history.pt`. Presets default to seed 42 and a 90/10 training/validation split.
+All presets select rows with `torch.randperm` and a private generator seeded
+with `env.seed`. When normalization is enabled, the runner learns the scales
+from training rows and applies those scales to both splits.
+
+Earlier runs used a NumPy permutation and fitted normalization on the full
+dataset. To reproduce their split and metrics, use the Git commit recorded in
+MLflow. Loading a saved run uses its recorded history and normalization scales.
 Hydra configurations and logs are kept under
 `rawdata/logs/multirun/<dataset>/<experiment>/<axis>/<job>/`.
 

@@ -16,7 +16,7 @@ from experiments.config import (
     model_arguments,
 )
 from pdap import PDAP
-from pdap.data import ValueSamples, make_dataloader, split_value_samples, to_tensors
+from pdap.data import TensorSamples, make_dataloader, split_value_samples
 from pdap.eval import evaluate_checkpoint
 from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.models.activations import ACTIVATIONS, GROWTH, get_growth
@@ -26,12 +26,12 @@ from pdap.solver.radius import certificate_radius, sample_extent
 from pdap.training import run_training
 
 
-def _data(n: int = 60, seed: int = 0) -> ValueSamples:
+def _data(n: int = 60, seed: int = 0) -> TensorSamples:
     """A synthetic nonlinear target, V = log(1 + |x|^2), with its exact gradient."""
     g = torch.Generator().manual_seed(seed)
     x = torch.rand(n, 2, generator=g, dtype=torch.float64) * 3 - 1.5
     r2 = (x * x).sum(1, keepdim=True)
-    return ValueSamples(x=x.numpy(), v=torch.log(1 + r2).numpy(), dv=(2 * x / (1 + r2)).numpy())
+    return x, torch.log(1 + r2), 2 * x / (1 + r2)
 
 
 def _cfg(**over) -> ExperimentConfig:
@@ -60,12 +60,11 @@ def _cfg(**over) -> ExperimentConfig:
 
 def _fit(cfg: ExperimentConfig, iterations: int = 4, seed: int = 0):
     torch.manual_seed(seed)
-    np.random.seed(seed)
     data = _data()
     model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
-    train, valid = split_value_samples(data, cfg.data.train_fraction)
+    train, valid = split_value_samples(data, cfg.data.train_fraction, seed=seed)
     cfg.training.num_of_initial_pts = 20
     history = run_training(
         PDAP(
@@ -243,7 +242,7 @@ def test_search_radius_never_exceeds_the_fixed_clamp() -> None:
     """The theorem radius only ever tightens the search."""
     for p in (2.01, 2.5, 3.0, 4.0):
         cfg = _cfg(moment_order=p, radial_cap="theorem")
-        data = to_tensors(_data())
+        data = _data()
         model_config = model_spec(2, **model_arguments(cfg.model))
         validate_model_config(model_config)
         network = SparseNetwork(model_config)
@@ -265,7 +264,7 @@ def test_certificate_radius_is_one_for_zero_residual() -> None:
 
 
 def test_certificate_radius_is_unavailable_without_hypotheses() -> None:
-    extent = sample_extent(torch.as_tensor(_data().x))
+    extent = sample_extent(_data()[0])
     # No declared growth data -> keep the fixed comparison bound.
     assert certificate_radius(get_growth("snake_b0_25"), extent=extent,
                               residual_norm=1.0, alpha=1e-5, moment_order=2.01) is None
@@ -294,9 +293,8 @@ def test_insertion_evaluates_the_network_once_per_stage() -> None:
         loop_order="insertion_first",
         radial_cap="theorem",
     )
-    data = to_tensors(_data(n=8))
+    data = _data(n=8)
     torch.manual_seed(0)
-    np.random.seed(0)
     model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)

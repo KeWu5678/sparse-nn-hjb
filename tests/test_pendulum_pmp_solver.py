@@ -11,7 +11,7 @@ from benchmarks.pendulum.trajectories import (
     backward_pmp_rhs,
     integrate_pmp_trajectory,
 )
-from pdap.data import load_value_samples
+from benchmarks.samples import ValueSamples
 
 
 def test_problem_evaluates_hamiltonian_equations() -> None:
@@ -283,7 +283,7 @@ def test_pendulum_solution_save_dataset_uses_run_folder(tmp_path) -> None:
     assert paths["data"].parent == paths["run_dir"]
     assert paths["meta"].parent == paths["run_dir"]
     assert paths["failed"].parent == paths["run_dir"]
-    loaded = load_value_samples(paths["data"])
+    loaded = ValueSamples.load_npz(paths["data"])
     assert loaded.x.shape[1] == 2
     assert paths["meta"].exists()
     assert paths["failed"].exists()

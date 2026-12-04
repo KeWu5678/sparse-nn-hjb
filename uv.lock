@@ -1821,16 +1821,19 @@ name = "pdap"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "numpy" },
     { name = "torch" },
 ]
 
 [package.optional-dependencies]
+data = [
+    { name = "numpy" },
+]
 experiments = [
     { name = "hydra-core" },
     { name = "hydra-joblib-launcher" },
     { name = "matplotlib" },
     { name = "mlflow" },
+    { name = "numpy" },
     { name = "omegaconf" },
     { name = "pillow" },
     { name = "pyyaml" },
@@ -1853,8 +1856,9 @@ requires-dist = [
     { name = "hydra-joblib-launcher", marker = "extra == 'experiments'", specifier = ">=1.2.0" },
     { name = "matplotlib", marker = "extra == 'experiments'", specifier = ">=3.10" },
     { name = "mlflow", marker = "extra == 'experiments'", specifier = ">=3.15" },
-    { name = "numpy", specifier = ">=2.2" },
+    { name = "numpy", marker = "extra == 'data'", specifier = ">=2.2" },
     { name = "omegaconf", marker = "extra == 'experiments'", specifier = ">=2.3" },
+    { name = "pdap", extras = ["data"], marker = "extra == 'experiments'" },
     { name = "pillow", marker = "extra == 'experiments'", specifier = ">=9.1" },
     { name = "pyyaml", marker = "extra == 'experiments'", specifier = ">=6" },
     { name = "scipy", marker = "extra == 'experiments'", specifier = ">=1.15" },
@@ -1862,7 +1866,7 @@ requires-dist = [
     { name = "structlog", marker = "extra == 'experiments'", specifier = ">=26.1.0" },
     { name = "torch", specifier = ">=2.6" },
 ]
-provides-extras = ["experiments"]
+provides-extras = ["data", "experiments"]
 
 [package.metadata.requires-dev]
 dev = [

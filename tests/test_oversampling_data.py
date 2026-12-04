@@ -7,7 +7,7 @@ import numpy as np
 
 from benchmarks.pendulum.solver import PendulumPmpSolver
 from benchmarks.pendulum.trajectories import PmpTrajectory
-from pdap.data import ValueSamples
+from benchmarks.samples import ValueSamples
 
 additional_samples = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "scripts/investigation/make_twosided_oversampling_sets.py")

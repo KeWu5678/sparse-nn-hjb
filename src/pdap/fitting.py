@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import torch
 from torch import Tensor
-from torch.utils.data import DataLoader
 
-from .data import TensorSamples, ValueSampleNormalizer, make_dataloader
+from .data import TensorSamples, ValueSampleNormalizer, validate_sample_shapes
 from .models import (
     DEFAULT_ACTIVATION,
     DEFAULT_ALPHA,
@@ -57,12 +56,12 @@ def fit(
     elif not isinstance(options, SolverOptions):
         raise TypeError("options must be a SolverOptions instance")
 
-    train = _fit_loader(x, values, gradients)
+    train = _fit_samples(x, values, gradients)
     if normalizer is not None and normalizer.x_scale.shape != (x.shape[1],):
         raise ValueError("the normalizer must contain one input scale per training dimension")
     valid = None
     if validation_data is not None:
-        valid = _fit_loader(*validation_data)
+        valid = _fit_samples(*validation_data)
         if validation_data[0].shape[1] != x.shape[1]:
             raise ValueError("validation and training inputs must have the same dimension")
     spec = model_spec(
@@ -77,7 +76,7 @@ def fit(
     return history.restore(model).eval(), history
 
 
-def _fit_loader(x: Tensor, values: Tensor, gradients: Tensor) -> DataLoader:
+def _fit_samples(x: Tensor, values: Tensor, gradients: Tensor) -> TensorSamples:
     for name, tensor in (("x", x), ("values", values), ("gradients", gradients)):
         if not isinstance(tensor, Tensor):
             raise TypeError(f"{name} must be a torch.Tensor")
@@ -85,8 +84,8 @@ def _fit_loader(x: Tensor, values: Tensor, gradients: Tensor) -> DataLoader:
             raise ValueError(f"{name} must be a CPU torch.float64 tensor")
         if not torch.isfinite(tensor).all():
             raise ValueError(f"{name} must contain finite values")
-    if x.ndim == 2 and x.shape[1] == 0:
-        raise ValueError("the input dimension must be positive")
     if values.ndim == 1:
         values = values.unsqueeze(1)
-    return make_dataloader((x.detach(), values.detach(), gradients.detach()))
+    samples = x.detach(), values.detach(), gradients.detach()
+    validate_sample_shapes(samples)
+    return samples

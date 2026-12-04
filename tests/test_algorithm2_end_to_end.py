@@ -14,21 +14,20 @@ from experiments.config import (
     model_arguments,
 )
 from pdap import PDAP
-from pdap.data import ValueSamples, make_dataloaders
+from pdap.data import split_value_samples
 from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.training import run_training
 
 
 @pytest.mark.parametrize("power", [1.0, 2.0, 3.0])
 def test_algorithm2_fits_an_exact_relu_power_atom(power: float) -> None:
-    torch.manual_seed(17)
-    np.random.seed(17)
+    seed = 17
+    torch.manual_seed(seed)
     x = torch.rand(50, 2, dtype=torch.float64) * 2.0 - 1.0
     preactivation = x[:, :1] + 0.2
     value = torch.relu(preactivation).pow(power)
     gradient = torch.zeros_like(x)
     gradient[:, :1] = power * torch.relu(preactivation).pow(power - 1.0)
-    data = ValueSamples(x=x.numpy(), v=value.numpy(), dv=gradient.numpy())
     cfg = ExperimentConfig(
         model=ModelConfig(
             kind="signed",
@@ -51,11 +50,11 @@ def test_algorithm2_fits_an_exact_relu_power_atom(power: float) -> None:
     model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
-    train_loader, valid_loader = make_dataloaders(data, cfg.data.train_fraction)
+    train, valid = split_value_samples((x, value, gradient), cfg.data.train_fraction, seed=seed)
 
     history = run_training(
-        PDAP(cfg.training, make_penalty(model_config), network, train_loader, insertion=model_config["insertion"]),
-        valid_loader,
+        PDAP(cfg.training, make_penalty(model_config), network, train, insertion=model_config["insertion"]),
+        valid,
         num_iterations=2,
     )
 

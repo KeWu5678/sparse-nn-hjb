@@ -9,15 +9,26 @@ import torch
 from .data import full_batch
 
 if TYPE_CHECKING:
-    from .data import ValueSampleNormalizer
+    from torch.utils.data import DataLoader
+
+    from .data import TensorSamples, ValueSampleNormalizer
     from .models import Penalty, SparseNetwork
 
 PREDICTION_CHUNK = 100_000
 
 
+def evaluation_splits(
+    train: TensorSamples | DataLoader, valid: TensorSamples | DataLoader | None,
+) -> tuple[TensorSamples, TensorSamples]:
+    """Materialize loaders for full-data evaluation, reusing train when validation is omitted."""
+    train = full_batch(train)
+    return train, train if valid is None else full_batch(valid)
+
+
 @torch.no_grad()
 def evaluate_checkpoint(
-    network: SparseNetwork, penalty: Penalty, train_loader, valid_loader=None,
+    network: SparseNetwork, penalty: Penalty, train_loader: TensorSamples | DataLoader,
+    valid_loader: TensorSamples | DataLoader | None = None,
     normalizer: ValueSampleNormalizer | None = None,
 ) -> dict[str, float]:
     """Checkpoint metrics of both splits and the support.
@@ -39,10 +50,8 @@ def evaluate_checkpoint(
         "radius_r95": float(amplitude_mass_radius(radius, c)),
         "radius_max": float(radius.max()) if c.numel() else 0.0,
     }
-    if valid_loader is None:
-        valid_loader = train_loader
-    for split, loader in (("train", train_loader), ("val", valid_loader)):
-        data = full_batch(loader)
+    train, valid = evaluation_splits(train_loader, valid_loader)
+    for split, data in (("train", train), ("val", valid)):
         prediction = network(data[0])
         target = data[1:]
         fitting = network.obj(data[0], target)

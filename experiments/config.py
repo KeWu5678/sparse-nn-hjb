@@ -55,11 +55,10 @@ class DataConfig:
 
     The experiment runner resolves relative paths under ``rawdata/data``.
     Absolute paths select datasets elsewhere.
-    ``train_fraction`` is the train/validation split applied in
-    ``pdap.data.split_value_samples``.
-    ``normalize`` applies max-abs scaling (with chain-rule gradient transform);
-    data loading / normalization / splitting happen in the run script (see
-    ``scripts/train.py``), not the trainer.
+    A PyTorch permutation seeded with ``env.seed`` selects the ``train_fraction``
+    of rows used for training. If ``normalize`` is enabled, the runner fits
+    max-absolute scales on those rows and applies them to both splits,
+    transforming the gradients by the chain rule.
     """
 
     path: str = "VDP_20260924_62305c7ac2534952a7c85d6c4656a491/VDP_pmp_grid_30x30_20260924.npz"

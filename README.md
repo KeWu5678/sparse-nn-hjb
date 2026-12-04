@@ -6,8 +6,8 @@ PDAP (primal–dual active point) fits a sparse shallow neural network from samp
 
 ## Install
 
-PDAP requires Python 3.12 or newer, NumPy, and PyTorch. From this checkout run
-`python -m pip install .` or `uv sync --locked --no-dev`.
+PDAP requires Python 3.12 or newer. PyTorch is its only direct runtime dependency.
+From this checkout run `python -m pip install .` or `uv sync --locked --no-dev`.
 
 ## Fit a function from samples
 
@@ -28,11 +28,21 @@ value, gradient = model(x_new)  # approximately 6.25 and 5.0
 
 Pass finite CPU `torch.float64` tensors. For `N` samples in `d` dimensions,
 `x` and `gradients` have shape `(N, d)`. Values can have shape `(N,)` or
-`(N, 1)`. The returned model uses the checkpoint with the lowest recorded
+`(N, 1)`. Each PDAP step uses the full set of training tensors.
+The returned model uses the checkpoint with the lowest recorded
 training objective. Inspect `history.summary()` for fit errors and neuron count.
 
-To fit from a file, load your own NPZ path using `pdap.data.load_value_samples(path)`
-and call `fit(*to_tensors(samples))` with `to_tensors` from `pdap.data`.
+For NumPy datasets, install the `data` extra with `python -m pip install ".[data]"`
+or `uv sync --locked --no-dev --extra data`. The `experiments` extra includes it.
+The reader returns the three CPU float64 tensors expected by `fit()`.
+
+```python
+from pdap import fit
+from pdap.io import load_tensors
+
+x, values, gradients = load_tensors("samples.npz")
+model, history = fit(x, values, gradients)
+```
 
 ## How PDAP works
 

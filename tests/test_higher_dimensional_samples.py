@@ -2,9 +2,12 @@
 
 import numpy as np
 import pytest
+import torch
 
+from benchmarks.samples import ValueSamples
 from benchmarks.sampling import grid_initial_states, sobol_initial_states
-from pdap.data import ValueSamples, load_value_samples, normalize_value_samples
+from pdap.data import ValueSampleNormalizer
+from pdap.io import load_tensors
 
 
 @pytest.mark.parametrize("dimension", [2, 6, 10])
@@ -13,17 +16,15 @@ def test_sample_roundtrip_and_gradient_chain_rule(tmp_path, dimension):
     values = np.sum(states**2, axis=1)
     samples = ValueSamples(x=states, v=values, dv=2 * states)
     path = samples.save_npz(tmp_path / "samples.npz")
-    loaded = load_value_samples(path)
-    normalized, transform = normalize_value_samples(loaded)
-    np.testing.assert_allclose(
-        normalized.dv, 2 * states * transform.x_scale / transform.v_scale,
-    )
-    recovered_value, recovered_gradient = transform.denormalize_prediction(
-        normalized.v, normalized.dv,
-    )
-    np.testing.assert_allclose(recovered_value, samples.v)
+    loaded = load_tensors(path)
+    transform = ValueSampleNormalizer.fit(loaded)
+    x, value, gradient = transform.normalize(loaded)
+    torch.testing.assert_close(x, torch.from_numpy(states / states.max(axis=0)))
+    torch.testing.assert_close(gradient, loaded[2] * (transform.x_scale / transform.v_scale))
+    recovered_value, recovered_gradient = transform.denormalize_tensors(value, gradient)
+    np.testing.assert_allclose(recovered_value[:, 0], samples.v)
     np.testing.assert_allclose(recovered_gradient, samples.dv)
-    np.testing.assert_array_equal(loaded.x, states)
+    np.testing.assert_array_equal(loaded[0], states)
 
 
 @pytest.mark.parametrize("dimension", [6, 10])
