@@ -15,6 +15,7 @@ from pdap.ssn import SSN
     ("prune_amp_tol", -1.), ("ins_merge_tol", float("nan")),
     ("lbfgs_lr", 0.), ("sigmamax", float("inf")),
     ("tolerance_grad", -1.), ("tolerance_ls", float("nan")),
+    ("tolerance_ls", True), ("sigmamax", 0.),
     ("correction_guard", "false"), ("radial_cap", "typo"),
     ("insert_mode", "typo"), ("insert_init", "typo"), ("loop_order", "typo"),
     ("method", "typo"),
@@ -22,6 +23,14 @@ from pdap.ssn import SSN
 def test_invalid_options_rejected_at_construction(name, value):
     with pytest.raises(ValueError, match=name):
         SolverOptions(**{name: value})
+
+
+def test_single_candidate_and_zero_refinement_budgets_are_valid():
+    options = SolverOptions(
+        num_of_initial_pts=1, max_ls_iter=0, lbfgs_steps=0, fit_outer_iterations=0,
+    )
+    assert options.num_of_initial_pts == 1
+    assert options.max_ls_iter == options.lbfgs_steps == options.fit_outer_iterations == 0
 
 
 def test_unknown_insertion_is_rejected_by_direct_pdap():
