@@ -19,7 +19,7 @@ from experiments.metrics import CATALOG, TRACE_PREFIX
 from experiments.results import load_mlflow_run
 from experiments.tracking import git_tags, log_fit
 from pdap import History
-from pdap.data import ValueSampleNormalizer, ValueSamples, split_value_samples
+from pdap.data import ValueSampleNormalizer
 from pdap.eval import relative_errors
 from pdap.models import SparseNetwork
 
@@ -78,7 +78,6 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
         "v": np.array([[8.0], [4.0], [2.0], [1.0]]),
         "dv": np.array([[3.0, 5.0], [2.0, 1.0], [1.0, 1.0], [0.0, 1.0]]),
     }
-    samples = ValueSamples(**arrays)
     dataset = tmp_path / "samples.npz"
     np.savez(dataset, **arrays)
     run_dir = tmp_path / "run"
@@ -96,6 +95,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     cfg.training.num_of_initial_pts = 5
     cfg.training.lbfgs_steps = 8
     cfg.training.fit_outer_iterations = 2
+    cfg.env.seed = 3
     cfg.env.verbose = False
 
     calls = []
@@ -130,7 +130,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     assert run.data.params["data.normalize"] == str(normalize)
     records = [json.loads(line) for line in (run_dir / "run.jsonl").read_text().splitlines()]
     [loaded] = [row for row in records if row["event"] == "data_loaded"]
-    assert loaded["input_dim"] == samples.x.shape[1]
+    assert loaded["input_dim"] == arrays["x"].shape[1]
     assert run.data.tags["data_sha256"] == hashlib.sha256(dataset.read_bytes()).hexdigest()
     assert "metric_coordinates" not in run.data.tags
     assert {key.removeprefix(TRACE_PREFIX) for key in run.data.metrics} <= set(CATALOG)
@@ -147,16 +147,17 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     history = History.from_dict(torch.load(
         tracking_store.download_artifacts(run.info.run_id, "history.pt", str(tmp_path)), weights_only=True))
     network = history.restore(SparseNetwork(2, activation="softplus"))
-    train.set_seed(cfg.env.seed)
-    _, (x, v, dv) = split_value_samples(samples, cfg.data.train_fraction)
+    # Seed 3 puts rows 2, 3, 1 in training and holds out row 0.
+    x, v, dv = (torch.from_numpy(arrays[key][:1]) for key in ("x", "v", "dv"))
     saved = load_mlflow_run(run.info.run_id)
     if normalize:
-        restored = ValueSampleNormalizer(np.array([2.0, 4.0]), 8.0)
-        np.testing.assert_allclose(saved.normalizer.x_scale, restored.x_scale)
+        restored = ValueSampleNormalizer(torch.tensor([2., 4.], dtype=torch.float64), 8.)
+        torch.testing.assert_close(saved.normalizer.x_scale, restored.x_scale)
         assert saved.normalizer.v_scale == restored.v_scale
-        x = x / torch.as_tensor(restored.x_scale, dtype=torch.float64)
+        x = x / restored.x_scale
     else:
         assert saved.normalizer is None
+    torch.testing.assert_close(kwargs["validation_data"][0], x)
     vp, dvp = network(x)
     assert torch.count_nonzero(vp)
     if normalize:
@@ -173,7 +174,7 @@ def test_region_reporting_scores_original_value_units(normalize):
         "v": np.array([[8.0], [4.0], [2.0], [1.0]]),
         "dv": np.array([[3.0, 5.0], [2.0, 1.0], [1.0, 1.0], [0.0, 1.0]]),
     }
-    samples = ValueSamples(**arrays)
+    samples = tuple(torch.from_numpy(arrays[key]) for key in ("x", "v", "dv"))
     distance = np.array([0.0, 0.2, 0.3, 0.4])
     network = SparseNetwork(2)
     network.set_atoms(
@@ -187,15 +188,24 @@ def test_region_reporting_scores_original_value_units(normalize):
     got = region_metrics(network, normalizer, {**arrays, "distance": distance}, tube_radius=0.2,
                          samples=samples, distance=distance)
 
-    vp, dvp = network(torch.tensor(data.x, dtype=torch.float64))
+    vp, dvp = network(data[0])
     if normalizer is not None:
         # Independent chain-rule calculation, not the reporting implementation.
         vp = vp * normalizer.v_scale
-        dvp = dvp * torch.as_tensor(normalizer.v_scale / normalizer.x_scale)
-    target = torch.as_tensor(arrays["v"]), torch.as_tensor(arrays["dv"])
+        dvp = dvp * (normalizer.v_scale / normalizer.x_scale)
+    target = samples[1:]
     expected = region_split_errors(vp, dvp, *target, torch.from_numpy(distance <= 0.2))
     expected.update(distance_binned_error(vp, dvp, *target, torch.from_numpy(distance)))
     assert got == pytest.approx(expected, nan_ok=True)
+
+
+def test_distance_profile_requires_one_distance_per_original_sample():
+    pool = {"x": np.ones((2, 1)), "v": np.ones(2), "dv": np.ones((2, 1)), "distance": np.zeros(2)}
+    field = torch.ones((2, 1), dtype=torch.float64)
+    for samples, message in ((None, "original samples"), ((field, field, field), "not aligned")):
+        with pytest.raises(ValueError, match=message):
+            region_metrics(SparseNetwork(1), None, pool, tube_radius=0.2,
+                           samples=samples, distance=np.zeros(1))
 
 
 @pytest.mark.parametrize("empty_region,distance", [("switching", 1.0), ("rest", 0.0)])

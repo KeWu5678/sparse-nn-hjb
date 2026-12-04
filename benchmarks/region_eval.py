@@ -8,11 +8,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
-from pdap.data import ValueSamples, to_tensors
 from pdap.eval import physical_prediction, relative_errors
 
 if TYPE_CHECKING:
-    from pdap.data import ValueSampleNormalizer
+    from pdap.data import TensorSamples, ValueSampleNormalizer
     from pdap.models import SparseNetwork
 
 DISTANCE_BINS = 30
@@ -22,7 +21,7 @@ DISTANCE_BINS = 30
 def region_metrics(
     network: SparseNetwork, normalizer: ValueSampleNormalizer | None,
     pool: Mapping[str, np.ndarray], *, tube_radius: float,
-    samples: ValueSamples | None = None, distance: np.ndarray | None = None,
+    samples: TensorSamples | None = None, distance: np.ndarray | None = None,
 ) -> dict[str, float]:
     """Switching-tube and rest errors on the pool, and the distance-binned profile.
 
@@ -40,9 +39,11 @@ def region_metrics(
         torch.from_numpy(pool["distance"] <= tube_radius),
     )
     if distance is not None:
-        if samples is None or distance.shape[0] != samples.size:
+        if samples is None:
+            raise ValueError("the distance cache requires the original samples")
+        x, v, dv = samples
+        if len(distance) != len(x):
             raise ValueError("the distance cache is not aligned to the dataset")
-        x, v, dv = to_tensors(samples)
         v_pred, dv_pred = physical_prediction(network, x, normalizer)
         values.update(distance_binned_error(
             v_pred, dv_pred, v, dv, torch.as_tensor(distance, dtype=torch.float64),

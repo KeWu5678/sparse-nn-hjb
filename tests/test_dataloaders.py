@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import numpy as np
 import pytest
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from pdap.data import ValueSamples, full_batch, make_dataloader, make_dataloaders
+from pdap.data import full_batch, make_dataloader, make_dataloaders, split_value_samples
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
@@ -53,41 +52,39 @@ def test_loader_rejects_empty_or_misaligned_samples(samples, message):
         make_dataloader(samples)
 
 
-def test_train_and_validation_loaders_keep_the_seeded_split_and_sample_alignment():
-    samples = ValueSamples(
-        x=np.arange(5.0).reshape(-1, 1),
-        v=np.arange(10.0, 15.0),
-        dv=np.arange(20.0, 25.0).reshape(-1, 1),
-    )
-    random_state = np.random.get_state()
-    try:
-        np.random.seed(0)
-        train_loader, valid_loader = make_dataloaders(
-            samples, train_fraction=0.6, batch_size=2, seed=99,
-        )
-    finally:
-        np.random.set_state(random_state)
+@pytest.mark.parametrize(("seed", "expected_train", "expected_valid"), [
+    (99, [[1.0, 4.0], [0.0]], [[3.0, 2.0]]),
+    (17, [[4.0, 2.0], [0.0]], [[3.0, 1.0]]),
+])
+def test_train_and_validation_loaders_keep_the_seeded_split_and_sample_alignment(
+    seed, expected_train, expected_valid,
+):
+    x = torch.arange(5, dtype=torch.float64).reshape(-1, 1)
+    rng_state = torch.get_rng_state()
+    train, valid = make_dataloaders((x, x + 10, x + 20), 0.6, batch_size=2, seed=seed)
+    assert torch.equal(torch.get_rng_state(), rng_state)
 
-    for loader, expected in (
-        (train_loader, [[2.0, 0.0], [1.0]]),
-        (valid_loader, [[3.0, 4.0]]),
-    ):
+    for loader, expected in ((train, expected_train), (valid, expected_valid)):
         for _ in range(2):
             batches = list(loader)
             assert [x[:, 0].tolist() for x, _, _ in batches] == expected
             for x, v, dv in batches:
                 torch.testing.assert_close(v, x + 10.0)
                 torch.testing.assert_close(dv, x + 20.0)
-                assert x.dtype == v.dtype == dv.dtype == torch.float64
+
+
+def test_split_requires_rows_on_each_side():
+    x = torch.ones(4, 1)
+    for fraction in (0.2, 1.0):
+        with pytest.raises(ValueError, match="both sides must be non-empty"):
+            split_value_samples((x, x, x), fraction)
+    train, valid = split_value_samples((x, x, x), 0.25)
+    assert (len(train[0]), len(valid[0])) == (1, 3)
 
 
 def test_validation_iteration_leaves_training_random_state_unchanged():
-    samples = ValueSamples(x=np.ones((4, 2)), v=np.ones(4), dv=np.zeros((4, 2)))
-    random_state = np.random.get_state()
-    try:
-        train_loader, valid_loader = make_dataloaders(samples, train_fraction=0.5, seed=7)
-    finally:
-        np.random.set_state(random_state)
+    samples = (torch.ones(4, 2), torch.ones(4, 1), torch.zeros(4, 2))
+    train_loader, valid_loader = make_dataloaders(samples, train_fraction=0.5, seed=7)
     train_state = train_loader.generator.get_state().clone()
 
     list(valid_loader)
