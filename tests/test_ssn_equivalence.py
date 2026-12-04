@@ -16,7 +16,7 @@ import pytest
 import torch
 from ssn_test_problem import closure_for
 
-from pdap.config import make_penalty, resolve_model, validate_model_config
+from pdap.models import make_penalty, model_spec, validate_model_config
 from pdap.ssn import SSN
 
 GOLDEN_PATH = Path(__file__).parent / "fixtures" / "ssn_golden.npz"
@@ -56,7 +56,7 @@ def _run_trajectory(config: dict) -> np.ndarray:
         return 0.5 / Nx * (r @ r)
 
     # SSN adds the penalty to the closure's fitting term.
-    model_config = resolve_model({"alpha": alpha, "gamma": gamma, "power": power}, P)
+    model_config = model_spec(P, alpha=alpha, gamma=gamma, power=power)
     validate_model_config(model_config)
     penalty = make_penalty(model_config)
 

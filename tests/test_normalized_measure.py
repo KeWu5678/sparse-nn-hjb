@@ -6,14 +6,13 @@ import math
 
 import torch
 
-from pdap.config import resolve_model
 from pdap.eval import amplitude_mass_radius
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, model_spec
 
 
 def moment_weight(W: torch.Tensor, b: torch.Tensor, p: float) -> torch.Tensor:
     """Moment weights of the supplied atoms under a network of moment order p."""
-    network = SparseNetwork(resolve_model({"activation": "softplus", "power": 1.0, "moment_order": p}, 2))
+    network = SparseNetwork(model_spec(2, activation="softplus", power=1.0, moment_order=p))
     return network.moment_weight_of_atoms(W, b)
 
 

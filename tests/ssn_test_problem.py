@@ -8,13 +8,13 @@ exactly as originally tested.
 import torch
 
 from pdap import PDAP
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.schema import TrainingConfig
+from pdap.models import make_penalty, model_spec, validate_model_config
+from pdap.solver import SolverOptions
 from pdap.ssn import SSN
 
 
 def synthetic_correction(fitting, hess_obj, **specifications):
-    config = resolve_model(specifications, hess_obj.shape[0])
+    config = model_spec(hess_obj.shape[0], **specifications)
     validate_model_config(config)
     penalty = make_penalty(config)
     return penalty, fitting, hess_obj
@@ -41,5 +41,5 @@ def coefficient_problem(network, penalty, loader):
 
     The objective is PDAP's coefficient fitting term plus the penalty SSN adds.
     """
-    fitting, hess_obj, moment_weight = PDAP(TrainingConfig(), penalty, network, loader).fit_obj_with_outerweights()
+    fitting, hess_obj, moment_weight = PDAP(SolverOptions(), penalty, network, loader).fit_obj_with_outerweights()
     return (lambda u: fitting(u) + penalty.value(u)), hess_obj, network.c.detach() * moment_weight

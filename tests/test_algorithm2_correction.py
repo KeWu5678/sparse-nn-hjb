@@ -7,10 +7,15 @@ import torch
 from ssn_test_problem import closure_for, synthetic_correction
 
 from pdap import PDAP
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.schema import TrainingConfig
 from pdap.data import make_dataloader
-from pdap.models import FractionalPenalty, SparseNetwork
+from pdap.models import (
+    FractionalPenalty,
+    SparseNetwork,
+    make_penalty,
+    model_spec,
+    validate_model_config,
+)
+from pdap.solver import SolverOptions
 from pdap.ssn import SSN
 
 
@@ -44,7 +49,7 @@ def test_fractional_ssn_chooses_the_scale_from_its_starting_coefficients() -> No
 
 
 def test_fractional_correction_reports_an_all_zero_warm_start() -> None:
-    config = resolve_model({"alpha": 1.0, "gamma": 0.0, "power": 2.0}, 1)
+    config = model_spec(1, alpha=1.0, gamma=0.0, power=2.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(
@@ -63,7 +68,7 @@ def test_fractional_correction_reports_an_all_zero_warm_start() -> None:
         ValueError, match="warm-start proximal scaling requires a nonzero coefficient"
     ):
         PDAP(
-            TrainingConfig(fit_outer_iterations=1), make_penalty(config), network, make_dataloader(data),
+            SolverOptions(fit_outer_iterations=1), make_penalty(config), network, make_dataloader(data),
         ).train_ssn_outerweights()
 
 

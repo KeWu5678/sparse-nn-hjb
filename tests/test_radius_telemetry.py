@@ -5,12 +5,10 @@ import math
 import pytest
 import torch
 
-from experiments.config import ExperimentConfig
+from experiments.config import ExperimentConfig, ModelConfig, TrainingConfig, model_arguments
 from pdap import PDAP
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.schema import ModelConfig, TrainingConfig
 from pdap.data import make_dataloader
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.solver.insertion import FIXED_LOG_CLAMP
 from pdap.training import run_training
 
@@ -23,7 +21,7 @@ def test_nonzero_residual_records_whether_the_cap_bounded_the_theorem_radius(loo
         training=TrainingConfig(num_of_initial_pts=2, radial_cap="theorem", loop_order=loop_order,
                                 lbfgs_steps=2, fit_outer_iterations=1),
     )
-    model_config = resolve_model(cfg.model, input_dim=2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
     samples = (torch.tensor([[0., 0.], [3., 4.]], dtype=torch.float64),
@@ -57,7 +55,7 @@ def test_zero_measure_fit_records_whether_the_cap_was_applied(
                           moment_order=order),
         training=TrainingConfig(num_of_initial_pts=2, radial_cap=cap, lbfgs_steps=2),
     )
-    model_config = resolve_model(cfg.model, input_dim=2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
     samples = (torch.zeros(3, 2, dtype=torch.float64),
@@ -81,7 +79,7 @@ def test_zero_iteration_fit_does_not_reuse_a_previous_search():
         training=TrainingConfig(num_of_initial_pts=2, radial_cap="theorem",
                                 loop_order="insertion_first", lbfgs_steps=2),
     )
-    model_config = resolve_model(cfg.model, input_dim=2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
     samples = (torch.zeros(3, 2, dtype=torch.float64),

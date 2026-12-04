@@ -3,8 +3,7 @@
 import pytest
 import torch
 
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.solver.warmstart import warm_start
 
 
@@ -23,9 +22,7 @@ def test_single_atom_warm_start_has_known_minimizer(
 ) -> None:
     # A single atom with feature value 1 gives curvature 1 and proximal input |v|.
     X = torch.ones((1, 1), dtype=torch.float64)
-    config = resolve_model({
-        "power": power, "loss_weights": (1.0, 0.0), "alpha": alpha, "gamma": gamma,
-    }, 1)
+    config = model_spec(1, power=power, loss_weights=(1.0, 0.0), alpha=alpha, gamma=gamma)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(torch.ones_like(X), torch.zeros(1, dtype=torch.float64), torch.zeros(1, dtype=torch.float64))
@@ -51,7 +48,7 @@ def test_log_warm_start_preserves_matlab_acceptance_guards(
     feature: float, alpha: float, v: float, expected: float
 ) -> None:
     X = torch.tensor([[feature]], dtype=torch.float64)
-    config = resolve_model({"loss_weights": (1.0, 0.0), "alpha": alpha, "gamma": 1.0}, 1)
+    config = model_spec(1, loss_weights=(1.0, 0.0), alpha=alpha, gamma=1.0)
     validate_model_config(config)
 
     network = SparseNetwork(config)
@@ -64,9 +61,7 @@ def test_log_warm_start_preserves_matlab_acceptance_guards(
 
 def test_sphere_warm_start_uses_the_exact_activation_derivative() -> None:
     X = torch.tensor([[-1.], [2.]], dtype=torch.float64)
-    config = resolve_model({
-        "activation": "leaky_relu", "loss_weights": (0.0, 1.0), "alpha": 0.005, "gamma": 0.0,
-    }, 1)
+    config = model_spec(1, activation="leaky_relu", loss_weights=(0.0, 1.0), alpha=0.005, gamma=0.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(X.new_ones((1, 1)), X.new_zeros(1), X.new_zeros(1))
@@ -77,7 +72,7 @@ def test_sphere_warm_start_uses_the_exact_activation_derivative() -> None:
 
 def test_warm_start_sets_only_the_new_atoms() -> None:
     X = torch.ones((1, 1), dtype=torch.float64)
-    config = resolve_model({"loss_weights": (1.0, 0.0), "alpha": 0.5, "gamma": 0.0}, 1)
+    config = model_spec(1, loss_weights=(1.0, 0.0), alpha=0.5, gamma=0.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(X.new_tensor([[-1.], [1.]]), X.new_zeros(2), X.new_tensor([0.7, 0.0]))

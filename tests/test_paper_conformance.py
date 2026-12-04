@@ -8,14 +8,18 @@ import numpy as np
 import pytest
 import torch
 
-from experiments.config import EnvConfig, ExperimentConfig
+from experiments.config import (
+    EnvConfig,
+    ExperimentConfig,
+    ModelConfig,
+    TrainingConfig,
+    model_arguments,
+)
 from pdap import PDAP
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.activations import ACTIVATIONS, GROWTH, get_growth
-from pdap.config.schema import ModelConfig, TrainingConfig
 from pdap.data import ValueSamples, make_dataloader, split_value_samples, to_tensors
 from pdap.eval import evaluate_checkpoint
-from pdap.models import SparseNetwork
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
+from pdap.models.activations import ACTIVATIONS, GROWTH, get_growth
 from pdap.models.penalty import _phi
 from pdap.solver.insertion import profile_threshold
 from pdap.solver.radius import certificate_radius, sample_extent
@@ -58,7 +62,7 @@ def _fit(cfg: ExperimentConfig, iterations: int = 4, seed: int = 0):
     torch.manual_seed(seed)
     np.random.seed(seed)
     data = _data()
-    model_config = resolve_model(cfg.model, input_dim=2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
     train, valid = split_value_samples(data, cfg.data.train_fraction)
@@ -118,7 +122,7 @@ def test_normalized_objective_is_phi_of_the_scaled_coefficient() -> None:
     w_p = network.moment_weight_of_atoms().reshape(-1)
     expected_penalty = float(cfg.model.alpha * torch.sum(_phi(w_p * c.abs(), cfg.model.gamma)))
 
-    penalty = make_penalty(resolve_model(cfg.model, 2))
+    penalty = make_penalty(model_spec(2, **model_arguments(cfg.model)))
     assert evaluate_checkpoint(network, penalty, make_dataloader(train))["objective_train"] == pytest.approx(fidelity + expected_penalty, rel=1e-12)
 
 
@@ -147,7 +151,7 @@ def test_guaranteed_insertion_delivers_the_promised_decrease() -> None:
     network, _, train = _fit(cfg, iterations=3)
     train_loader = make_dataloader(train)
     trainer = PDAP(
-        cfg.training, make_penalty(resolve_model(cfg.model, 2)), network, train_loader,
+        cfg.training, make_penalty(model_spec(2, **model_arguments(cfg.model))), network, train_loader,
         insertion=cfg.model.insertion,
     )
 
@@ -240,7 +244,7 @@ def test_search_radius_never_exceeds_the_fixed_clamp() -> None:
     for p in (2.01, 2.5, 3.0, 4.0):
         cfg = _cfg(moment_order=p, radial_cap="theorem")
         data = to_tensors(_data())
-        model_config = resolve_model(cfg.model, 2)
+        model_config = model_spec(2, **model_arguments(cfg.model))
         validate_model_config(model_config)
         network = SparseNetwork(model_config)
         trainer = PDAP(cfg.training, make_penalty(model_config), network, make_dataloader(data))
@@ -293,7 +297,7 @@ def test_insertion_evaluates_the_network_once_per_stage() -> None:
     data = to_tensors(_data(n=8))
     torch.manual_seed(0)
     np.random.seed(0)
-    model_config = resolve_model(cfg.model, input_dim=2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
     original_predict = network.forward

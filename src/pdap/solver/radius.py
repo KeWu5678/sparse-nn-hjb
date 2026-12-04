@@ -39,7 +39,7 @@ from typing import Optional
 
 import torch
 
-from ..config.activations import Growth
+from ..models.activations import Growth
 
 
 def sample_extent(X: torch.Tensor) -> float:

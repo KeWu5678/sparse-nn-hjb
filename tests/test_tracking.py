@@ -21,6 +21,7 @@ from experiments.tracking import git_tags, log_fit
 from pdap import History
 from pdap.data import ValueSampleNormalizer, ValueSamples, split_value_samples
 from pdap.eval import relative_errors
+from pdap.models import SparseNetwork
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,24 +87,25 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     cfg = OmegaConf.structured(ExperimentConfig())
     cfg.data.path = str(dataset)
     cfg.data.normalize = normalize
+    cfg.model.activation = "softplus"
+    cfg.model.power = "${model.loss_weights.0}"
+    cfg.model.moment_order = 2.01
     cfg.training.loop_order = "insertion_first"
-    cfg.training.num_iterations = 0
+    cfg.training.insert_mode = "sequential"
+    cfg.training.num_iterations = 1
+    cfg.training.num_of_initial_pts = 5
+    cfg.training.lbfgs_steps = 8
+    cfg.training.fit_outer_iterations = 2
     cfg.env.verbose = False
 
-    # A nonzero fixed network exposes the metric's units without performing an
-    # optimizer step. The zero network has relative error 1 in either convention.
-    network_class = train.SparseNetwork
+    calls = []
+    fit = train.fit
 
-    def initialized_network(model_config):
-        network = network_class(model_config)
-        network.set_atoms(
-            torch.tensor([[0.5, -0.2]], dtype=torch.float64),
-            torch.tensor([1.0], dtype=torch.float64),
-            torch.tensor([0.7], dtype=torch.float64),
-        )
-        return network
+    def record_fit(*args, **kwargs):
+        calls.append((args, kwargs))
+        return fit(*args, **kwargs)
 
-    monkeypatch.setattr(train, "SparseNetwork", initialized_network)
+    monkeypatch.setattr(train, "fit", record_fit)
     capsys.readouterr()  # Discard the store's own setup messages.
     with _isolated_logging(), structlog.contextvars.bound_contextvars(
         run_name="caller", experiment="outer", seed=-1,
@@ -111,6 +113,14 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
         context = structlog.contextvars.get_contextvars()
         train.main.__wrapped__(cfg)
         assert structlog.contextvars.get_contextvars() == context
+    [(inputs, kwargs)] = calls
+    assert tuple(t.shape for t in inputs) == ((3, 2), (3, 1), (3, 2))
+    assert tuple(t.shape for t in kwargs["validation_data"]) == ((1, 2), (1, 1), (1, 2))
+    assert kwargs["options"].num_of_initial_pts == 5
+    assert kwargs["num_iterations"] == 1
+    assert kwargs["activation"] == "softplus"
+    assert kwargs["power"] == 1.0
+    assert "kind" not in kwargs
     assert capsys.readouterr().err == ""
     logging.getLogger(__name__).warning("pytest capture restored after training")
     assert "pytest capture restored after training" in caplog.text
@@ -118,6 +128,9 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     [run] = tracking_store.search_runs([tracking_store.get_experiment_by_name("run").experiment_id])
     assert run.info.status == "FINISHED"
     assert run.data.params["data.normalize"] == str(normalize)
+    records = [json.loads(line) for line in (run_dir / "run.jsonl").read_text().splitlines()]
+    [loaded] = [row for row in records if row["event"] == "data_loaded"]
+    assert loaded["input_dim"] == samples.x.shape[1]
     assert run.data.tags["data_sha256"] == hashlib.sha256(dataset.read_bytes()).hexdigest()
     assert "metric_coordinates" not in run.data.tags
     assert {key.removeprefix(TRACE_PREFIX) for key in run.data.metrics} <= set(CATALOG)
@@ -133,7 +146,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
 
     history = History.from_dict(torch.load(
         tracking_store.download_artifacts(run.info.run_id, "history.pt", str(tmp_path)), weights_only=True))
-    network = history.restore(network_class(train.resolve_model(cfg.model, input_dim=2)))
+    network = history.restore(SparseNetwork(2, activation="softplus"))
     train.set_seed(cfg.env.seed)
     _, (x, v, dv) = split_value_samples(samples, cfg.data.train_fraction)
     saved = load_mlflow_run(run.info.run_id)
@@ -145,6 +158,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     else:
         assert saved.normalizer is None
     vp, dvp = network(x)
+    assert torch.count_nonzero(vp)
     if normalize:
         vp, dvp = restored.denormalize_tensors(vp, dvp)
     expected = relative_errors(vp, dvp, v, dv)
@@ -153,8 +167,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
 
 
 @pytest.mark.parametrize("normalize", [True, False])
-def test_region_reporting_scores_original_value_units(tmp_path, normalize):
-    train = load_train_module()
+def test_region_reporting_scores_original_value_units(normalize):
     arrays = {
         "x": np.array([[2.0, -4.0], [1.0, 3.0], [-1.0, 2.0], [0.0, 1.0]]),
         "v": np.array([[8.0], [4.0], [2.0], [1.0]]),
@@ -162,8 +175,7 @@ def test_region_reporting_scores_original_value_units(tmp_path, normalize):
     }
     samples = ValueSamples(**arrays)
     distance = np.array([0.0, 0.2, 0.3, 0.4])
-    cfg = OmegaConf.structured(ExperimentConfig())
-    network = train.SparseNetwork(train.resolve_model(cfg.model, input_dim=2))
+    network = SparseNetwork(2)
     network.set_atoms(
         torch.tensor([[0.5, -0.2]], dtype=torch.float64),
         torch.tensor([1.0], dtype=torch.float64),
@@ -281,12 +293,12 @@ def test_training_refuses_to_start_without_a_tracking_store(tmp_path, monkeypatc
         train.main.__wrapped__(cfg)
 
 
-# One case per validation layer: resolving the model, then checking it for training.
 @pytest.mark.parametrize("settings,message", [
+    ({"kind": "other"}, "signed"),
     ({"activation": "unknown"}, "unknown activation"),
     ({"power": 4.}, "supports activation powers 1, 2, 3"),
 ])
-def test_invalid_model_config_fails_before_model_solver_or_loader_setup(
+def test_invalid_model_settings_are_preserved_in_failed_run(
     tmp_path, monkeypatch, tracking_store, settings, message,
 ):
     train = load_train_module()
@@ -300,15 +312,15 @@ def test_invalid_model_config_fails_before_model_solver_or_loader_setup(
     cfg.model.update(settings)
     raw_model = OmegaConf.to_container(cfg.model, resolve=True)
 
-    def premature_setup(*args, **kwargs):
-        pytest.fail("invalid model configuration reached model, solver or sample-loader setup")
-
-    for name in ("SparseNetwork", "PDAP", "make_dataloaders"):
-        monkeypatch.setattr(train, name, premature_setup)
     with _isolated_logging(), pytest.raises(ValueError, match=message):
         train.main.__wrapped__(cfg)
 
     assert OmegaConf.to_container(cfg.model, resolve=True) == raw_model
+    experiment = tracking_store.get_experiment_by_name("run")
+    [run] = tracking_store.search_runs([experiment.experiment_id])
+    assert run.info.status == "FAILED"
+    for name in settings:
+        assert run.data.params[f"model.{name}"] == str(raw_model[name])
 
 
 @contextmanager

@@ -7,24 +7,23 @@ import torch
 
 import pdap.training as training
 from pdap import PDAP, History
-from pdap.config import resolve_model, validate_model_config
-from pdap.config.schema import TrainingConfig
 from pdap.data import make_dataloader
 from pdap.eval import evaluate_checkpoint
+from pdap.models import model_spec, validate_model_config
+from pdap.solver import SolverOptions
 from pdap.ssn import SSN
 
 
 def _case(monkeypatch, *, order="insertion_first", accepted=(True,)):
-    from pdap.config import make_penalty
-    from pdap.models import SparseNetwork
+    from pdap.models import SparseNetwork, make_penalty
 
-    config = resolve_model({"alpha": 0.0}, 1)
+    config = model_spec(1, alpha=0.0)
     validate_model_config(config)
     network = SparseNetwork(config)
     x = torch.tensor([[0.25], [0.75]], dtype=torch.float64)
     loader = make_dataloader((x, x.clone(), torch.ones_like(x)))
     penalty = make_penalty(config)
-    pdap = PDAP(TrainingConfig(loop_order=order, fit_outer_iterations=0), penalty, network, loader)
+    pdap = PDAP(SolverOptions(loop_order=order, fit_outer_iterations=0), penalty, network, loader)
     searches = iter(accepted)
     search_number = count(1)
 

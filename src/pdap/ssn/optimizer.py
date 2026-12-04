@@ -1,6 +1,5 @@
 """Semismooth Newton iterations on the normal map of a proximal splitting."""
 
-import math
 from typing import Callable, Iterable, NamedTuple
 
 import torch
@@ -9,6 +8,7 @@ from torch.nn.utils import parameters_to_vector, vector_to_parameters
 from torch.optim import Optimizer
 
 from ..models import Penalty
+from .options import SSNOptions, check_scale
 from .strategies import damped_newton_step, trust_region_step
 
 __all__ = ["SSN"]
@@ -33,7 +33,7 @@ class SSN(Optimizer):
         penalty: the penalty term and its proximal maps, evaluated at a supplied flat vector.
         hess_obj: Hessian of the fitting term only, excluding the penalty.
         max_ls_iter: maximum damping retries after the initial trial.
-        tolerance_ls: accept whe objective is at most loss + (tolerance_ls - 1)*|loss|
+        tolerance_ls: accept when the objective is at most loss + (tolerance_ls - 1)*|loss|
         method: "levenberg_marquardt" (line-search) or "steihaug_cg".
         sigmamax: maximum trust-region radius.
         tolerance_grad: skip the step when ||G(q)||_inf <= tol_grad. Zero disables this check.
@@ -51,23 +51,18 @@ class SSN(Optimizer):
         penalty: Penalty,
         hess_obj: Tensor,
         *,
-        max_ls_iter: int = 500,
-        tolerance_ls: float = 1.0 + 1e-8,
-        method: str = "levenberg_marquardt",
-        sigmamax: float = 10.0,
-        tolerance_grad: float = 0.0,
+        max_ls_iter: int = SSNOptions.max_ls_iter,
+        tolerance_ls: float = SSNOptions.tolerance_ls,
+        method: str = SSNOptions.method,
+        sigmamax: float = SSNOptions.sigmamax,
+        tolerance_grad: float = SSNOptions.tolerance_grad,
         prox_scale: float | None = None,
     ) -> None:
-        """Use a proximal splitting whose configuration was validated by training setup."""
-        defaults = {
-            "max_ls_iter": max_ls_iter,
-            "tolerance_ls": tolerance_ls,
-            "method": method,
-            "sigmamax": sigmamax,
-            "tolerance_grad": tolerance_grad,
-            "prox_scale": prox_scale,
-        }
-        super().__init__(params, defaults)
+        options = SSNOptions(
+            method=method, max_ls_iter=max_ls_iter, tolerance_ls=tolerance_ls,
+            tolerance_grad=tolerance_grad, sigmamax=sigmamax,
+        )
+        super().__init__(params, {**vars(options), "prox_scale": prox_scale})
         if len(self.param_groups) > 1:
             raise ValueError("SSN doesn't support per-parameter options")
         self.penalty = penalty
@@ -84,8 +79,8 @@ class SSN(Optimizer):
 
     def _tau_from(self, prox_scale: float | None) -> float:
         """The penalty's proximal step tau, after checking a supplied scale."""
-        if prox_scale is not None and (not math.isfinite(prox_scale) or prox_scale <= 0.0):
-            raise ValueError(f"prox_scale must be positive and finite, got {prox_scale}")
+        if prox_scale is not None:
+            check_scale("prox_scale", prox_scale, positive=True)
         return self.penalty.proximal_step(prox_scale)
 
     @property

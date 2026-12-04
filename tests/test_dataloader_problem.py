@@ -12,20 +12,18 @@ from torch.utils.data import (
 )
 
 from pdap import PDAP
-from pdap.config import make_penalty, resolve_model, validate_model_config
-from pdap.config.schema import TrainingConfig
 from pdap.data import full_batch, make_dataloader
 from pdap.eval import evaluate_checkpoint
-from pdap.models import SparseNetwork
-from pdap.solver import insertion
+from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
+from pdap.solver import SolverOptions, insertion
 from pdap.solver.warmstart import warm_start
 from pdap.training import run_training
 
 
-def _linear_case(**specifications):
+def _linear_case(moment_order=2.0, **specifications):
     x = torch.tensor([[1., 0.], [0., 1.], [1., 1.]], dtype=torch.float64)
     data = x, x.new_tensor([[1.], [2.], [4.]]), x.new_tensor([[1., 2.]]).repeat(3, 1)
-    config = resolve_model({"moment_order": 2.0, **specifications}, 2)
+    config = model_spec(2, moment_order=moment_order, **specifications)
     validate_model_config(config)
     network = SparseNetwork(config)
     network.set_atoms(torch.eye(2, dtype=x.dtype), x.new_full((2,), .5), x.new_tensor([1., 2.]))
@@ -66,7 +64,7 @@ def test_full_data_metrics_weight_samples_and_add_penalty_once(batch_size):
 def test_candidate_profile_combines_signed_batches_before_acceptance(monkeypatch, batch_size):
     x = torch.tensor([[1.], [2.], [3.]], dtype=torch.float64)
     data = x, x.new_tensor([[-1.], [3.], [-2.]]), torch.zeros_like(x)
-    config = resolve_model({"alpha": .05}, 1)
+    config = model_spec(1, alpha=.05)
     validate_model_config(config)
     network = SparseNetwork(config)
     penalty = make_penalty(config)
@@ -90,7 +88,7 @@ def test_candidate_profile_combines_signed_batches_before_acceptance(monkeypatch
     torch.testing.assert_close(torch.as_tensor(W[0]), a)
     assert bias[0] == .25
     assert coefficient[0] == pytest.approx(-68 / 1615)
-    config = resolve_model({"alpha": .34}, 1)
+    config = model_spec(1, alpha=.34)
     validate_model_config(config)
     network = SparseNetwork(config)
     W, _, _ = insertion.profile_threshold(
@@ -106,10 +104,13 @@ def test_chunking_preserves_correction_candidate_and_warmstart_calculations(acti
     data = x, x.square().sum(dim=1, keepdim=True), 2 * x
     W = x.new_tensor([[.5, -.3], [.1, .7]])
     b, c = x.new_tensor([.2, .3]), x.new_tensor([-.6, .8])
-    config = resolve_model({
-        "activation": activation, "power": power, "alpha": .01,
-        "loss_weights": (.4, 1.3), "moment_order": 2.0,
-    }, 2)
+    config = model_spec(
+        2, activation=activation,
+        power=power,
+        alpha=.01,
+        loss_weights=(.4, 1.3),
+        moment_order=2.0,
+    )
     validate_model_config(config)
     network = SparseNetwork(config)
     penalty = make_penalty(config)
@@ -141,7 +142,7 @@ def test_chunking_preserves_correction_candidate_and_warmstart_calculations(acti
     torch.testing.assert_close(score, reference_score)
     for got, expected in zip(torch.autograd.grad(score, (a, bias)), torch.autograd.grad(reference_score, (a, bias))):
         torch.testing.assert_close(got, expected)
-    radii = [PDAP(TrainingConfig(radial_cap="theorem"), penalty, network, loader)._search_radius() for loader in (chunked, full)]
+    radii = [PDAP(SolverOptions(radial_cap="theorem"), penalty, network, loader)._search_radius() for loader in (chunked, full)]
     assert radii[0] == pytest.approx(radii[1])
     warm_starts = []
     for loader in (chunked, full):
@@ -170,11 +171,11 @@ def test_pdap_records_one_full_data_result_per_outer_iteration(batch_size):
     torch.manual_seed(41)
     x = torch.tensor([[.2], [.4], [.7], [1.], [1.3]], dtype=torch.float64)
     data = x, x.square(), 2 * x
-    config = resolve_model({"alpha": 1e-4}, 1)
+    config = model_spec(1, alpha=1e-4)
     validate_model_config(config)
     network = SparseNetwork(config)
     loader = make_dataloader(data, batch_size=batch_size)
-    training = TrainingConfig(fit_outer_iterations=2, lbfgs_steps=5, num_of_initial_pts=4)
+    training = SolverOptions(fit_outer_iterations=2, lbfgs_steps=5, num_of_initial_pts=4)
     history = run_training(
         PDAP(training, make_penalty(config), network, loader, insertion=config["insertion"]),
         num_iterations=2,
@@ -195,13 +196,13 @@ def test_logging_accepts_a_finite_loader_without_a_sample_count():
             x = torch.zeros(2, 1, dtype=torch.float64)
             return iter(zip(x, x, x))
 
-    config = resolve_model({}, 1)
+    config = model_spec(1)
     validate_model_config(config)
     network = SparseNetwork(config)
     loader = DataLoader(Samples(), batch_size=2, generator=torch.Generator().manual_seed(0))
     history = run_training(
         PDAP(
-            TrainingConfig(num_of_initial_pts=1), make_penalty(config), network, loader,
+            SolverOptions(num_of_initial_pts=1), make_penalty(config), network, loader,
             insertion=config["insertion"],
         ),
         num_iterations=0,
@@ -220,7 +221,7 @@ def test_native_batch_sampler_keeps_full_data_evaluation_and_no_drop_contract(dr
     rng = torch.get_rng_state().clone()
     if drop_last:
         with pytest.raises(ValueError, match="without dropping samples"):
-            PDAP(TrainingConfig(), penalty, network, loader).train_ssn_outerweights()
+            PDAP(SolverOptions(), penalty, network, loader).train_ssn_outerweights()
     else:
         for actual, expected in zip(full_batch(loader), data):
             torch.testing.assert_close(actual, expected, rtol=0, atol=0)

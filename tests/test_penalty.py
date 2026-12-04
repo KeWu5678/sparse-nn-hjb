@@ -3,8 +3,7 @@
 import pytest
 import torch
 
-from pdap.config import make_penalty, resolve_model
-from pdap.models import FractionalPenalty, LogPenalty
+from pdap.models import FractionalPenalty, LogPenalty, make_penalty, model_spec
 from pdap.models.penalty import _ddphi, _dphi, _phi
 
 
@@ -65,7 +64,7 @@ def test_penalty_uses_the_magnitudes_of_signed_coefficients(q: float, gamma: flo
     [(1.0, 1.0, LogPenalty), (3.0, 0.0, FractionalPenalty), (2.0, 0.0, FractionalPenalty)],
 )
 def test_make_penalty_selects_the_family_by_its_exponent(power: float, gamma: float, family: type) -> None:
-    penalty = make_penalty(resolve_model({"power": power, "alpha": 0.3, "gamma": gamma}, 1))
+    penalty = make_penalty(model_spec(1, power=power, alpha=0.3, gamma=gamma))
 
     assert type(penalty) is family
     vector = penalty.value(torch.tensor([-2.0], dtype=torch.float64))

@@ -4,17 +4,18 @@
 from __future__ import annotations
 
 import math
+from dataclasses import fields
 from typing import Any, Callable, Tuple
 
 import torch
 from torch.utils.data import DataLoader
 
-from ..config.activations import get_growth
-from ..config.schema import TrainingConfig
 from ..data import full_batch
-from ..models import Penalty, SparseNetwork
+from ..models import DEFAULT_INSERTION, Penalty, SparseNetwork, validate_fit_model
+from ..models.activations import get_growth
 from ..ssn import SSN
 from .insertion import FIXED_LOG_CLAMP, finite_step, profile_threshold
+from .options import SolverOptions
 from .radius import certificate_radius, sample_extent
 from .ssn_refine import ssn_refine_outerweights
 from .warmstart import warm_start
@@ -22,9 +23,12 @@ from .warmstart import warm_start
 
 class PDAP:
     def __init__(
-        self, training: TrainingConfig, penalty: Penalty, network: SparseNetwork,
-        train_loader: DataLoader, *, insertion: str = "profile",
+        self, training: SolverOptions, penalty: Penalty, network: SparseNetwork,
+        train_loader: DataLoader, *, insertion: str = DEFAULT_INSERTION,
     ) -> None:
+        # Structured experiment settings and mutable options cross the same boundary.
+        training = SolverOptions(**{f.name: getattr(training, f.name) for f in fields(SolverOptions)})
+        validate_fit_model(network, penalty, insertion=insertion)
         self.penalty = penalty
         self.network = network
         self.train_loader = train_loader

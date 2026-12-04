@@ -9,18 +9,17 @@ from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
-from experiments.config import ExperimentConfig
+from experiments.config import ExperimentConfig, ModelConfig, model_arguments
 from pdap import PDAP
-from pdap.config import (
+from pdap.data import load_value_samples
+from pdap.models import (
+    SparseNetwork,
     get_activation,
     make_penalty,
-    resolve_model,
+    model_spec,
     validate_model_config,
-    validate_optimizer_config,
 )
-from pdap.config.schema import ModelConfig, TrainingConfig
-from pdap.data import load_value_samples
-from pdap.models import SparseNetwork
+from pdap.solver import SolverOptions
 from pdap.ssn import SSN
 from scripts.paths import DATA_DIR
 
@@ -39,7 +38,7 @@ def test_model_groups() -> None:
     # finite_step config group = signed + finite_step
     assert fs.model.kind == "signed"
     assert fs.model.insertion == "finite_step"
-    model_config = resolve_model(alg1.model, 2)
+    model_config = model_spec(2, **model_arguments(alg1.model))
     validate_model_config(model_config)
     assert SparseNetwork(model_config).normalized
 
@@ -108,9 +107,8 @@ def test_config_builds_trainer_and_model() -> None:
         cfg = compose(config_name="config", overrides=["model.gamma=0.5", "env.verbose=false"])
 
     raw_model = OmegaConf.to_container(cfg.model, resolve=True)
-    model_config = resolve_model(cfg.model, 2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
-    validate_optimizer_config(cfg.training)
     network = SparseNetwork(model_config)
     penalty = make_penalty(model_config)
     pdap = PDAP(cfg.training, penalty, network, None, insertion=model_config["insertion"])
@@ -148,7 +146,7 @@ def test_construct_network_from_loaded_dataset() -> None:
     if not (DATA_DIR / cfg.data.path).exists():
         pytest.skip(f"dataset not present (rawdata/ is gitignored): {cfg.data.path}")
     data = load_value_samples(DATA_DIR / cfg.data.path)
-    model_config = resolve_model(cfg.model, input_dim=data.x.shape[1])
+    model_config = model_spec(data.x.shape[1], **model_arguments(cfg.model))
     validate_model_config(model_config)
     model = SparseNetwork(model_config)
     assert model.input_dim == 2
@@ -167,7 +165,7 @@ def test_prediction_contracts_are_owned_by_config(specifications, error, message
     arguments = dict(specifications)
     input_dim = arguments.pop("input_dim", 2)
     with pytest.raises(error, match=message):
-        resolve_model(arguments, input_dim)
+        model_spec(input_dim, **model_arguments(arguments))
 
 
 @pytest.mark.parametrize("name,use_sphere,order", [
@@ -176,9 +174,7 @@ def test_prediction_contracts_are_owned_by_config(specifications, error, message
 def test_prediction_resolution_preserves_registered_identity_and_geometry(name, use_sphere, order):
     activation = get_activation(name)
     for selection in (name, activation):
-        resolved = resolve_model(
-            {"activation": selection, "power": 4., "moment_order": 2.01}, 2,
-        )
+        resolved = model_spec(2, activation=selection, power=4., moment_order=2.01)
         assert resolved["activation_name"] == name
         assert resolved["activation"] is activation
         assert resolved["use_sphere"] is use_sphere
@@ -187,22 +183,22 @@ def test_prediction_resolution_preserves_registered_identity_and_geometry(name, 
 
 def test_prediction_resolution_preserves_unregistered_callable():
     activation = lambda x: x.square()
-    resolved = resolve_model({"activation": activation, "power": 1.5}, 2)
+    resolved = model_spec(2, activation=activation, power=1.5)
     assert resolved["activation_name"] is None and resolved["activation"] is activation
     assert resolved["use_sphere"] is False and resolved["moment_order"] is None
 
 
 def test_model_kind_contract_is_owned_by_config():
     config = ModelConfig(kind="unsupported")
-    with pytest.raises(ValueError, match="only supports kind='signed'"):
-        resolve_model(config, 2)
+    with pytest.raises(ValueError, match="model.kind='signed'"):
+        model_spec(2, **model_arguments(config))
 
 
 def test_normalization_follows_the_activation_and_is_not_configurable():
     for activation, normalized in (("softplus", True), ("tanh", True), ("relu", False)):
-        assert SparseNetwork(resolve_model({"activation": activation}, 2)).normalized is normalized
+        assert SparseNetwork(model_spec(2, activation=activation)).normalized is normalized
     with pytest.raises(TypeError, match="normalized"):
-        resolve_model({"activation": "tanh", "normalized": False}, 1)
+        model_spec(1, activation="tanh", normalized=False)
 
 
 # Algorithm 1 settings that are valid unless a case overrides them.
@@ -222,20 +218,20 @@ ALGORITHM1 = {"activation": "softplus", "alpha": 1e-4, "gamma": 1.0, "moment_ord
     ({"insertion": "finite_step", "activation": "softplus", "gamma": 0.0, "moment_order": 2.0}, {},
      "sphere activation"),
     ({**ALGORITHM1, "insertion": "nonsense"}, {}, "insertion must be 'profile' or 'finite_step'"),
-    (ALGORITHM1, {"insert_mode": "nonsense"}, "training.insert_mode must be one of"),
-    (ALGORITHM1, {"method": "nonsense"}, "training.method must be one of"),
+    (ALGORITHM1, {"insert_mode": "nonsense"}, "insert_mode must be one of"),
+    (ALGORITHM1, {"method": "nonsense"}, "method must be one of"),
 ])
 def test_incoherent_configurations_are_rejected(model, training, message):
     with pytest.raises(ValueError, match=message):
-        validate_model_config(resolve_model(model, 2))
-        validate_optimizer_config(TrainingConfig(**training))
+        validate_model_config(model_spec(2, **model_arguments(model)))
+        SolverOptions(**training)
 
 
 @pytest.mark.parametrize("order", [None, 0., -1., float("nan"), float("inf"), -float("inf")])
 def test_nonhomogeneous_training_requires_an_explicit_positive_finite_order(order):
     config = ModelConfig(activation="softplus", moment_order=order)
     with pytest.raises(ValueError, match="moment_order"):
-        validate_model_config(resolve_model(config, 2))
+        validate_model_config(model_spec(2, **model_arguments(config)))
 
 
 @pytest.mark.parametrize("activation,bound", [
@@ -244,8 +240,8 @@ def test_nonhomogeneous_training_requires_an_explicit_positive_finite_order(orde
 ])
 def test_training_order_exceeds_the_declared_h1_growth_bound(activation, bound):
     with pytest.raises(ValueError, match="moment_order must exceed"):
-        validate_model_config(resolve_model(ModelConfig(activation=activation, moment_order=bound), 2))
-    config = resolve_model(ModelConfig(activation=activation, moment_order=bound + .01), 2)
+        validate_model_config(model_spec(2, **model_arguments(ModelConfig(activation=activation, moment_order=bound))))
+    config = model_spec(2, **model_arguments(ModelConfig(activation=activation, moment_order=bound + .01)))
     validate_model_config(config)
     network = SparseNetwork(config)
     assert network.moment_order == bound + .01
@@ -253,18 +249,18 @@ def test_training_order_exceeds_the_declared_h1_growth_bound(activation, bound):
 
 def test_activation_without_growth_metadata_keeps_explicit_numerical_training():
     config = ModelConfig(activation="snake_b0_25", moment_order=.5)
-    resolved = resolve_model(config, 2)
+    resolved = model_spec(2, **model_arguments(config))
     validate_model_config(resolved)
     assert SparseNetwork(resolved).moment_order == .5
     config.moment_order = None
     with pytest.raises(ValueError, match="explicit moment_order"):
-        validate_model_config(resolve_model(config, 2))
+        validate_model_config(model_spec(2, **model_arguments(config)))
 
 
 @pytest.mark.parametrize("iterations", [-1, 1.5, True])
 def test_an_invalid_iteration_budget_is_rejected(iterations):
     with pytest.raises(ValueError, match="fit_outer_iterations must be a nonnegative integer"):
-        validate_optimizer_config(TrainingConfig(fit_outer_iterations=iterations))
+        SolverOptions(fit_outer_iterations=iterations)
 
 
 @pytest.mark.parametrize("activation,order", [("leaky_relu", None), ("gelu_squared", 2.01)])
@@ -274,6 +270,6 @@ def test_log_penalty_preset_supports_both_formulations(activation, order):
             "+experiment=log_penalty", "+model=profile", f"model.activation={activation}",
         ])
     assert cfg.model.moment_order == 2.01
-    model_config = resolve_model(cfg.model, 2)
+    model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     assert SparseNetwork(model_config).moment_order == order
