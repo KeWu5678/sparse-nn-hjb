@@ -78,7 +78,7 @@ class PDAP:
         W, b, c = self._insert()
         return self._search_diagnostics(self._add_atoms(W, b, c))
 
-    def _insert(self):
+    def _insert(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
         """Return accepted atoms and their outer weights, or None for weights to warm-start."""
 
         max_insert = 1 if self.insert_mode == "sequential" else self.max_insert
@@ -145,14 +145,13 @@ class PDAP:
         return fitting, hess_obj, moment_weight
 
 
-    def _add_atoms(self, W, b, c, *, replace: bool = False) -> int:
+    def _add_atoms(
+        self, W: torch.Tensor, b: torch.Tensor, c: torch.Tensor | None, *, replace: bool = False,
+    ) -> int:
         """Append or, if replace, substitute the atoms, warm-starting weights given as None; return their count."""
         count = int(W.shape[0])
         if count:
-            W, b = torch.as_tensor(W, dtype=torch.float64), torch.as_tensor(b, dtype=torch.float64)
-            c_new = torch.zeros(count, dtype=torch.float64) if c is None else torch.as_tensor(
-                c, dtype=torch.float64,
-            ).reshape(-1)
+            c_new = torch.zeros_like(b) if c is None else c
             if not replace and self.network.n_neurons > 0:
                 W = torch.cat([self.network.inner_weight.detach(), W], dim=0)
                 b = torch.cat([self.network.inner_bias.detach(), b], dim=0)

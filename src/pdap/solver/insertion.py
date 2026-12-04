@@ -9,7 +9,6 @@ import logging
 import math
 from typing import List, Optional, Tuple
 
-import numpy as np
 import torch
 
 from ..models import Penalty, SparseNetwork
@@ -38,12 +37,10 @@ def profile_threshold(
     lbfgs_lr: float = SolverOptions.lbfgs_lr, lbfgs_steps: int = SolverOptions.lbfgs_steps,
     insert_init: str = SolverOptions.insert_init,
     radius: Optional[float] = None,
-) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray]]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
     """Select candidates for Algorithm 1; accepts ``|P(omega)| / w_p(omega) > alpha``.
     Candidates are ranked by their margin above the applicable threshold.
     """
-    input_dim = network.input_dim
-
     a, b, discarded_outside = _generate_candidates(
         network, residual, initial_points=initial_points, merge_tol=merge_tol,
         lbfgs_lr=lbfgs_lr, lbfgs_steps=lbfgs_steps, radius=radius,
@@ -51,11 +48,10 @@ def profile_threshold(
 
     guaranteed = insert_init == "guaranteed"
 
-    accepted_a: List[torch.Tensor] = []
-    accepted_b: List[torch.Tensor] = []
+    accepted: list[int] = []
     margins: List[float] = []
     accepted_c: List[float] = []
-    for a_i, b_i in zip(a, b):
+    for i, (a_i, b_i) in enumerate(zip(a, b)):
         slope, curvature = _slope_and_curvature(network, residual, a_i, b_i)
         abs_slope = abs(slope)
         moment_weight = float(network.moment_weight_of_atoms(a_i, b_i))
@@ -63,18 +59,14 @@ def profile_threshold(
         # Retain the physical-profile comparison, including its rounding.
         if abs_slope <= threshold or (guaranteed and curvature < 1e-30):
             continue
-        accepted_a.append(a_i.detach())
-        accepted_b.append(b_i.detach())
+        accepted.append(i)
         margins.append(abs_slope / moment_weight - penalty.alpha)
         if guaranteed:
             magnitude = (abs_slope - threshold) / curvature
             accepted_c.append(-magnitude if slope > 0 else magnitude)
 
     best = _best_indices(margins, max_insert)
-    accepted_a = [accepted_a[i] for i in best]
-    accepted_b = [accepted_b[i] for i in best]
-    if guaranteed:
-        accepted_c = [accepted_c[i] for i in best]
+    selected = [accepted[i] for i in best]
 
     rule = (
         "|P|/w_p above alpha*L_phi" if network.normalized
@@ -83,23 +75,26 @@ def profile_threshold(
     logger.debug(
         "Candidate search  sampled=%d  unique=%d  accepted=%d/%d  "
         "rule=%s (init=%s)",
-        initial_points[0].shape[0], a.shape[0], len(accepted_a), max_insert, rule, insert_init,
+        initial_points[0].shape[0], a.shape[0], len(selected), max_insert, rule, insert_init,
     )
+    _log_profile_rejections(a.shape[0], len(selected), discarded_outside)
+    c = b.new_tensor([accepted_c[i] for i in best]) if guaranteed else None
+    return a.detach()[selected], b.detach()[selected], c
+
+
+def _log_profile_rejections(n_candidates: int, n_selected: int, discarded_outside: int) -> None:
     if discarded_outside:
         logger.debug(
             "Candidate search discarded %d refined candidate(s) outside the "
             "search radius",
             discarded_outside,
         )
-    if not accepted_a and a.shape[0] == 0:
+    if n_candidates == 0:
         logger.debug(
             "Candidate search retained no distinct candidate after geometric filters"
         )
-    elif not accepted_a:
+    elif n_selected == 0:
         logger.debug("No retained candidate clears the insertion threshold")
-
-    c = np.array(accepted_c, dtype=np.float64) if guaranteed else None
-    return *_as_arrays(accepted_a, accepted_b, input_dim), c
 
 
 # ---------------------------------------------------------------------------- #
@@ -113,20 +108,17 @@ def finite_step(
     max_insert: int = SolverOptions.max_insert, merge_tol: float = SolverOptions.ins_merge_tol,
     lbfgs_lr: float = SolverOptions.lbfgs_lr, lbfgs_steps: int = SolverOptions.lbfgs_steps,
     radius: Optional[float] = None,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Accept atoms with a profitable finite step (Delta J(c*) < 0); return c* too."""
-    input_dim = network.input_dim
-
     a, b, _ = _generate_candidates(
         network, residual, initial_points=initial_points, merge_tol=merge_tol,
         lbfgs_lr=lbfgs_lr, lbfgs_steps=lbfgs_steps, radius=radius,
     )
 
-    accepted_a: List[torch.Tensor] = []
-    accepted_b: List[torch.Tensor] = []
+    accepted: list[int] = []
     accepted_c: List[float] = []
     decreases: List[float] = []
-    for a_i, b_i in zip(a, b):
+    for i, (a_i, b_i) in enumerate(zip(a, b)):
         slope, curvature = _slope_and_curvature(network, residual, a_i, b_i)
         if curvature < 1e-30 or abs(slope) < 1e-30:
             continue
@@ -140,23 +132,20 @@ def finite_step(
         )
         if dJ >= 0.0:
             continue
-        accepted_a.append(a_i.detach())
-        accepted_b.append(b_i.detach())
+        accepted.append(i)
         accepted_c.append(c_star)
         decreases.append(-dJ)
 
     best = _best_indices(decreases, max_insert)
-    accepted_a = [accepted_a[i] for i in best]
-    accepted_b = [accepted_b[i] for i in best]
-    accepted_c = [accepted_c[i] for i in best]
+    selected = [accepted[i] for i in best]
 
     logger.debug(
         "Candidate search  sampled=%d  unique=%d  accepted=%d/%d  "
         "rule=adding atom reduces objective (q=%.3f)",
-        initial_points[0].shape[0], a.shape[0], len(accepted_a), max_insert, network.penalty_exponent,
+        initial_points[0].shape[0], a.shape[0], len(selected), max_insert, network.penalty_exponent,
     )
 
-    return *_as_arrays(accepted_a, accepted_b, input_dim), np.array(accepted_c, dtype=np.float64)
+    return a.detach()[selected], b.detach()[selected], b.new_tensor([accepted_c[i] for i in best])
 
 
 # ---------------------------------------------------------------------------- #
@@ -370,15 +359,3 @@ def _best_indices(gains: List[float], max_insert: int) -> List[int]:
     if len(gains) > max_insert:
         indices = sorted(indices, key=lambda i: gains[i], reverse=True)[:max_insert]
     return indices
-
-
-def _as_arrays(
-    accepted_a: List[torch.Tensor], accepted_b: List[torch.Tensor], input_dim: int,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Stack the accepted atoms into W (n, input_dim) and b (n,), including n = 0."""
-    W = np.empty((0, input_dim), dtype=np.float64)
-    b = np.empty((0,), dtype=np.float64)
-    if accepted_a:
-        W = torch.stack(accepted_a, dim=0).detach().cpu().numpy()
-        b = torch.stack(accepted_b, dim=0).detach().cpu().numpy()
-    return W, b

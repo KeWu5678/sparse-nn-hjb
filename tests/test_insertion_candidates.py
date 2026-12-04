@@ -24,6 +24,33 @@ def _starts(values):
     return points[:, :1].clone(), points[:, 1].clone()
 
 
+@pytest.mark.parametrize("strategy", ["warm_start", "guaranteed", "finite_step"])
+@pytest.mark.parametrize("residual_value", [5.0, 0.0])
+def test_insertion_returns_selected_atom_tensors(monkeypatch, strategy, residual_value):
+    config = model_spec(2, alpha=1.0, loss_weights=(1.0, 0.0))
+    network, penalty = SparseNetwork(config), make_penalty(config)
+    weights = torch.tensor([[0., 0.], [1., 2.], [-1., 3.]], dtype=torch.float64)
+    biases = weights.new_tensor([0., 1., 2.])
+    monkeypatch.setattr(insertion, "_generate_candidates", lambda *args, **kwargs: (weights, biases, 0))
+    x = weights.new_zeros((1, 2))
+    residual = x, x.new_tensor([[residual_value]]), torch.zeros_like(x)
+    settings = dict(initial_points=(weights, biases), max_insert=1)
+    if strategy == "finite_step":
+        W, b, c = insertion.finite_step(network, penalty, residual, **settings)
+    else:
+        W, b, c = insertion.profile_threshold(network, penalty, residual, insert_init=strategy, **settings)
+
+    # At x=0 the last atom has the largest margin and objective decrease.
+    # Its slope is 10 and curvature is 4, giving coefficient -(10 - 1) / 4.
+    selected = [2] if residual_value else []
+    torch.testing.assert_close(W, weights[selected])
+    torch.testing.assert_close(b, biases[selected])
+    if strategy == "warm_start":
+        assert c is None
+    else:
+        torch.testing.assert_close(c, biases.new_tensor([-2.25] if residual_value else []))
+
+
 def _fake_lbfgs(monkeypatch, outputs):
     class FakeLBFGS:
         instances = []
