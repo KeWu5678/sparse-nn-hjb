@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+from typing import get_type_hints
+
 import numpy as np
 import pytest
 import torch
 
 from experiments.tables import format_table
 from pdap.data import ValueSampleNormalizer, ValueSamples, load_arrays, load_value_samples
+
+
+def test_value_sample_type_hints_resolve_to_numpy_arrays():
+    assert get_type_hints(ValueSamples) == dict.fromkeys(("x", "v", "dv"), np.ndarray)
 
 
 def test_readers_accept_a_path_relative_to_the_caller(tmp_path, monkeypatch):
@@ -17,6 +23,14 @@ def test_readers_accept_a_path_relative_to_the_caller(tmp_path, monkeypatch):
     np.testing.assert_array_equal(loaded.x, samples.x)
     np.testing.assert_array_equal(loaded.dv, samples.dv)
     np.testing.assert_array_equal(load_arrays(path, "v")["v"], samples.v)
+
+
+def test_load_value_samples_identifies_missing_npz_arrays(tmp_path):
+    path = tmp_path / "incomplete.npz"
+    np.savez(path, x=[[1.0]], v=[2.0])
+
+    with pytest.raises(KeyError, match="missing keys.*dv"):
+        load_value_samples(path)
 
 
 @pytest.mark.parametrize("as_dict", [False, True], ids=["structured", "dictionary"])

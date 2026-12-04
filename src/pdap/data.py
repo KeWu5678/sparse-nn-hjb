@@ -8,6 +8,8 @@ read-only float64 arrays:
   * ``dv`` has shape ``(n, d)``
 
 On disk a dataset is an ``.npz`` file with arrays ``x``, ``v``, and ``dv``.
+NumPy array and NPY/NPZ helpers require the ``pdap[data]`` extra. Tensor batching is
+available in the base installation.
 Tensor batches carry ``v`` with shape ``(N, 1)`` to match network outputs; that
 reshape happens only in :func:`to_tensors`.
 
@@ -25,11 +27,26 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
+try:
+    import numpy as np
+except ModuleNotFoundError as error:
+    if error.name != "numpy":
+        raise
+    np = None
+
 TensorSamples = tuple[torch.Tensor, torch.Tensor, torch.Tensor]
+
+
+def _numpy():
+    if np is None:
+        raise ModuleNotFoundError(
+            "NumPy is required for array data. Install it with pip install 'pdap[data]'.",
+            name="numpy",
+        )
+    return np
 
 
 @dataclass(frozen=True)
@@ -42,6 +59,7 @@ class ValueSamples:
 
     def __post_init__(self) -> None:
         # Copy before freezing so the caller's arrays stay writable.
+        np = _numpy()
         x = np.array(self.x, dtype=np.float64)
         v = np.array(self.v, dtype=np.float64).reshape(-1)
         dv = np.array(self.dv, dtype=np.float64)
@@ -61,6 +79,7 @@ class ValueSamples:
 
     @classmethod
     def empty(cls, dimension: int) -> ValueSamples:
+        np = _numpy()
         return cls(np.empty((0, dimension)), np.empty(0), np.empty((0, dimension)))
 
     @classmethod
@@ -68,6 +87,7 @@ class ValueSamples:
         """Stack one or more chunks in order; prepend :meth:`empty` if there may be none."""
         if not chunks:
             raise ValueError("concatenate needs at least one chunk; use ValueSamples.empty(dimension)")
+        np = _numpy()
         return cls(
             x=np.concatenate([chunk.x for chunk in chunks], axis=0),
             v=np.concatenate([chunk.v for chunk in chunks], axis=0),
@@ -76,6 +96,7 @@ class ValueSamples:
 
     def save_npz(self, path: str | Path) -> Path:
         """Write the dataset file at an explicit path, creating its directory."""
+        np = _numpy()
         output_path = Path(path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         np.savez(output_path, x=self.x, v=self.v, dv=self.dv)
@@ -88,11 +109,13 @@ def load_value_samples(path: str | Path) -> ValueSamples:
     ``allow_pickle=True`` supports trusted legacy ``.npy`` files containing a
     dictionary. New project datasets use plain arrays in ``.npz`` files.
     """
+    np = _numpy()
     with Path(path).open("rb") as source:
         return _as_value_samples(np.load(source, allow_pickle=True))
 
 
 def _as_value_samples(raw: Any) -> ValueSamples:
+    np = _numpy()
     if hasattr(raw, "files"):
         arrays = {name: np.asarray(raw[name]) for name in raw.files}
     elif isinstance(raw, np.ndarray) and raw.dtype.fields is not None:
@@ -112,6 +135,7 @@ def _as_value_samples(raw: Any) -> ValueSamples:
 
 def load_arrays(path: str | Path, *keys: str) -> dict[str, np.ndarray]:
     """Read named float64 arrays from the supplied ``.npz`` path."""
+    np = _numpy()
     with np.load(path) as source:
         return {key: np.asarray(source[key], dtype=np.float64) for key in keys}
 
@@ -137,6 +161,7 @@ class ValueSampleNormalizer:
 
     @classmethod
     def fit(cls, samples: ValueSamples) -> "ValueSampleNormalizer":
+        np = _numpy()
         x_scale = np.maximum(np.max(np.abs(samples.x), axis=0), 1e-12)
         v_scale = float(np.maximum(np.max(np.abs(samples.v)), 1e-12))
         return cls(x_scale=np.asarray(x_scale, dtype=np.float64), v_scale=v_scale)
@@ -149,6 +174,7 @@ class ValueSampleNormalizer:
         )
 
     def denormalize_prediction(self, value: np.ndarray, gradient: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        np = _numpy()
         value_phys = np.asarray(value, dtype=np.float64) * self.v_scale
         gradient_phys = np.asarray(gradient, dtype=np.float64) * (self.v_scale / self.x_scale)
         return value_phys, gradient_phys
@@ -165,6 +191,7 @@ class ValueSampleNormalizer:
 
     @classmethod
     def from_dict(cls, values: dict[str, Any]) -> "ValueSampleNormalizer":
+        np = _numpy()
         return cls(np.asarray(values["x_scale"], dtype=np.float64), float(values["v_scale"]))
 
 
@@ -208,7 +235,7 @@ def split_value_samples(
             f"train_fraction={train_fraction} gives a {split}/{n - split} split; "
             "both sides must be non-empty"
         )
-    perm = np.random.permutation(n)
+    perm = _numpy().random.permutation(n)
     return to_tensors(samples, perm[:split]), to_tensors(samples, perm[split:])
 
 
