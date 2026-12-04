@@ -10,6 +10,7 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
 from experiments.config import ExperimentConfig, ModelConfig, model_arguments
+from experiments.paths import DATA_DIR
 from pdap import PDAP
 from pdap.data import load_value_samples
 from pdap.models import (
@@ -21,7 +22,6 @@ from pdap.models import (
 )
 from pdap.solver import SolverOptions
 from pdap.ssn import SSN
-from scripts.paths import DATA_DIR
 
 # Must be registered before any compose() call below.
 ConfigStore.instance().store(name="config_schema", node=ExperimentConfig)
@@ -123,9 +123,9 @@ def test_config_builds_trainer_and_model() -> None:
     )
     assert optimizer.param_groups[0]["tau"] == pytest.approx(1 / 1.000005, rel=0, abs=1e-12)
     assert pdap.insertion_kind == "profile"
-    assert pdap.solver["max_ls_iter"] == 500
-    assert pdap.fit_outer_iterations == 20
-    assert pdap.ins_merge_tol == 1e-2
+    assert pdap.options.max_ls_iter == 500
+    assert pdap.options.fit_outer_iterations == 20
+    assert pdap.options.ins_merge_tol == 1e-2
 
     assert isinstance(network, torch.nn.Module)
     network.set_atoms(

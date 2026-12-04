@@ -1,4 +1,5 @@
 import hashlib
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -82,6 +83,17 @@ def test_load_run_with_relative_dataset_in_caller_directory(example, record, tmp
     example["config"]["data"]["path"] = "data.npz"
     run = load_mlflow_run(record(), data_dir=tmp_path)
     assert run.iteration == 1
+
+
+def test_relative_dataset_defaults_to_this_checkout_from_any_directory(
+        example, record, tmp_path, monkeypatch):
+    example["config"]["data"]["path"] = "no-such-dataset.npz"
+    run_id = record()
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(FileNotFoundError) as missing:
+        load_mlflow_run(run_id)
+    checkout = Path(__file__).resolve().parents[1]
+    assert Path(missing.value.filename) == checkout / "rawdata/data/no-such-dataset.npz"
 
 
 def test_only_finished_runs_load(record):

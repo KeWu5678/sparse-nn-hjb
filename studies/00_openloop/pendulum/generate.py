@@ -49,6 +49,7 @@ from benchmarks.pendulum.nonsmooth import (  # noqa: E402
     NonsmoothCurve,
     restrict_trajectory_to_curve,
 )
+from experiments.paths import DATA_DIR  # noqa: E402
 from experiments.plots import (
     plot_pendulum_reference_scatter,
     plot_pendulum_reference_surface,
@@ -56,7 +57,6 @@ from experiments.plots import (
     save_figure,
 )
 from experiments.plotstyle import apply_publication_style as _apply_publication_style
-from scripts.paths import DATA_DIR  # noqa: E402
 
 # Resolve the wired pendulum dataset from the Hydra config so these figures always
 # track whatever experiments/conf/data/pendulum.yaml points at.

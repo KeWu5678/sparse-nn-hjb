@@ -21,8 +21,8 @@ from benchmarks.pendulum import (  # noqa: E402
     PendulumPmpSolverConfig,
     PendulumSwingUpProblem,
 )
+from experiments.paths import DATA_DIR  # noqa: E402
 from pdap.data import ValueSamples, file_sha256  # noqa: E402
-from scripts.paths import DATA_DIR  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:

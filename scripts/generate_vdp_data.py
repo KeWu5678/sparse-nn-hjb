@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT))
 from benchmarks.collocation import CollocationConfig, CollocationSolution, CollocationSolver
 from benchmarks.sampling import grid_initial_states
 from benchmarks.vdp import VdpOptimalControlProblem
+from experiments.paths import DATA_DIR
 from pdap.data import file_sha256
-from scripts.paths import DATA_DIR
 
 
 def main() -> None:

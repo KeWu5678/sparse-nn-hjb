@@ -46,6 +46,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from benchmarks.region_eval import region_metrics
 from experiments.config import ExperimentConfig, model_arguments
 from experiments.logging import configure_logging
+from experiments.paths import DATA_DIR
 from experiments.tracking import git_tags, log_config, log_fit, require_tracking_store
 from pdap import fit
 from pdap.data import (
@@ -57,7 +58,6 @@ from pdap.data import (
 )
 from pdap.models import SparseNetwork
 from pdap.solver import SolverOptions
-from scripts.paths import DATA_DIR
 
 logger = structlog.get_logger(__name__)
 

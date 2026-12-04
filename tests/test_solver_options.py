@@ -45,6 +45,13 @@ def test_mutated_options_are_checked_before_training():
         PDAP(options, LogPenalty(1., 0.), SparseNetwork(1), None)
 
 
+def test_later_option_changes_do_not_reach_the_solver():
+    options = SolverOptions(max_insert=3)
+    pdap = PDAP(options, LogPenalty(1., 0.), SparseNetwork(1), None)
+    options.max_insert = 0
+    assert pdap.options.max_insert == 3
+
+
 def test_unknown_method_is_rejected_by_direct_ssn():
     with pytest.raises(ValueError, match="method"):
         SSN([torch.nn.Parameter(torch.ones(1))], LogPenalty(1., 0.), torch.eye(1), method="typo")

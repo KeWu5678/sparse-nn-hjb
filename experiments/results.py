@@ -23,6 +23,7 @@ from pdap.data import ValueSampleNormalizer, file_sha256
 from pdap.eval import physical_prediction
 from pdap.models import SparseNetwork
 
+from .paths import DATA_DIR
 from .tracking import CONFIG_ARTIFACT, HISTORY_ARTIFACT, NORMALIZATION_ARTIFACT
 
 
@@ -97,13 +98,13 @@ class SavedRun:
         return self.history.best_iteration
 
 
-def load_mlflow_run(run_id: str, *, data_dir: str | Path = "rawdata/data") -> SavedRun:
+def load_mlflow_run(run_id: str, *, data_dir: str | Path = DATA_DIR) -> SavedRun:
     """Restore a finished MLflow run's selected checkpoint and data transform.
 
     The run is read from the store named by ``MLFLOW_TRACKING_URI``. Its dataset
     must still have the bytes it was trained on. Relative dataset paths in run
-    records resolve under ``data_dir``, which defaults to ``rawdata/data`` in the
-    caller's current directory.
+    records resolve under ``data_dir``, which defaults to this checkout's
+    ``rawdata/data``.
     """
     run = mlflow.MlflowClient().get_run(run_id)
     if run.info.status != "FINISHED":

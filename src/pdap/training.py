@@ -69,7 +69,7 @@ def run_training(
         display_every=display_every,
     )
     diagnostics = {}
-    if pdap.loop_order == "correction_first":
+    if pdap.options.loop_order == "correction_first":
         # Preserve the historical comparator exactly: initialize, then
         # correct -> prune -> measure -> insert, including the final insertion.
         search = _measure(pdap.initialize, history)

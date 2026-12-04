@@ -40,7 +40,7 @@ from benchmarks.pendulum.solver import (  # noqa: E402
     PendulumPmpSolver,
     PendulumPmpSolverConfig,
 )
-from scripts.paths import DATA_DIR  # noqa: E402
+from experiments.paths import DATA_DIR  # noqa: E402
 from pdap.data import ValueSamples  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
