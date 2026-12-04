@@ -27,6 +27,7 @@ if str(REPO_ROOT) not in sys.path:
 import matplotlib as mpl
 
 mpl.use("Agg")
+from experiments.paths import DATA_DIR  # noqa: E402
 from experiments.plots import (  # noqa: E402
     plot_value_scatter3d,
     plot_vdp_value_with_gradient_arrows2d,
@@ -34,7 +35,6 @@ from experiments.plots import (  # noqa: E402
     style_vdp_reference_axes,
 )
 from pdap.data import load_value_samples  # noqa: E402
-from scripts.paths import DATA_DIR  # noqa: E402
 
 _CFG = yaml.safe_load((REPO_ROOT / "experiments/conf/data/vdp.yaml").read_text())
 DATA = DATA_DIR / _CFG["data"]["path"]

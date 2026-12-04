@@ -30,8 +30,8 @@ from benchmarks.collocation import (
     SampleFailure,
 )
 from benchmarks.sampling import sobol_initial_states
+from experiments.paths import DATA_DIR
 from pdap.data import file_sha256
-from scripts.paths import DATA_DIR
 
 
 def main(argv=None) -> None:

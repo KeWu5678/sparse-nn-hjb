@@ -10,6 +10,7 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
 from experiments.config import ExperimentConfig, ModelConfig, model_arguments
+from experiments.paths import DATA_DIR
 from pdap import PDAP
 from pdap.data import load_value_samples
 from pdap.models import (
@@ -21,7 +22,6 @@ from pdap.models import (
 )
 from pdap.solver import SolverOptions
 from pdap.ssn import SSN
-from scripts.paths import DATA_DIR
 
 # Must be registered before any compose() call below.
 ConfigStore.instance().store(name="config_schema", node=ExperimentConfig)
