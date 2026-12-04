@@ -14,7 +14,7 @@ from experiments.config import (
     model_arguments,
 )
 from pdap import PDAP
-from pdap.data import make_dataloaders
+from pdap.data import split_value_samples
 from pdap.models import SparseNetwork, make_penalty, model_spec, validate_model_config
 from pdap.training import run_training
 
@@ -50,7 +50,7 @@ def test_algorithm2_fits_an_exact_relu_power_atom(power: float) -> None:
     model_config = model_spec(2, **model_arguments(cfg.model))
     validate_model_config(model_config)
     network = SparseNetwork(model_config)
-    train, valid = make_dataloaders((x, value, gradient), cfg.data.train_fraction, seed=seed)
+    train, valid = split_value_samples((x, value, gradient), cfg.data.train_fraction, seed=seed)
 
     history = run_training(
         PDAP(cfg.training, make_penalty(model_config), network, train, insertion=model_config["insertion"]),

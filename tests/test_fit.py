@@ -2,6 +2,7 @@ import pytest
 import torch
 
 from pdap import fit
+from pdap.models import SparseNetwork
 
 
 def quadratic():
@@ -21,6 +22,24 @@ def test_fit_returns_selected_model_that_predicts_values_and_gradients():
     for name, value in model.state_dict().items():
         torch.testing.assert_close(value, history.states[history.best_iteration][name])
     assert history.summary()["rel_h1_val"] < 0.01
+
+
+def test_fit_reuses_training_and_validation_inputs():
+    # A full-batch fit can pass even strided inputs straight to the network.
+    x = torch.arange(16, dtype=torch.float64).reshape(8, 2)[:, 0:1]
+    train, valid = x[::2], x[1::2]
+    seen = set()
+
+    def record_input(module, args):
+        if isinstance(module, SparseNetwork):
+            seen.add(args[0].data_ptr())
+
+    with torch.nn.modules.module.register_module_forward_pre_hook(record_input):
+        _, history = fit(train, train.square(), 2 * train,
+                         validation_data=(valid, valid.square(), 2 * valid), num_iterations=0)
+
+    assert history.rows
+    assert seen == {train.data_ptr(), valid.data_ptr()}
 
 
 @pytest.mark.parametrize("kwargs,message", [
@@ -58,11 +77,9 @@ def test_validation_inputs_match_training_dimension():
 
 
 def test_normalization_scales_match_the_fit_dimension():
-    import numpy as np
-
     from pdap.data import ValueSampleNormalizer
 
-    scales = ValueSampleNormalizer(np.ones(2), 1.0)
+    scales = ValueSampleNormalizer(torch.ones(2, dtype=torch.float64), 1.0)
     with pytest.raises(ValueError, match="normalizer.*dimension"):
         fit(*quadratic(), normalizer=scales, num_iterations=0)
 

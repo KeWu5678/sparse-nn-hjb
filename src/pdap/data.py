@@ -135,12 +135,14 @@ def make_dataloader(
     )
 
 
-def full_batch(loader: DataLoader) -> TensorSamples:
-    """Assemble one complete loader pass for full-data mathematical evaluation.
+def full_batch(loader: DataLoader | TensorSamples) -> TensorSamples:
+    """Reuse a tensor triple or assemble one complete pass over a supplied loader.
 
     This deliberately materializes the supplied samples. A single delivered
     batch is reused directly; smaller batches are concatenated in delivery order.
     """
+    if isinstance(loader, tuple):
+        return loader
     if loader.batch_sampler is None or loader.drop_last or getattr(loader.batch_sampler, "drop_last", False):
         raise ValueError("full-data evaluation requires batching without dropping samples")
     batches = list(loader)

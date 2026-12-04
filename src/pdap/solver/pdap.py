@@ -10,7 +10,7 @@ from typing import Any, Callable, Tuple
 import torch
 from torch.utils.data import DataLoader
 
-from ..data import full_batch
+from ..data import TensorSamples, full_batch
 from ..models import DEFAULT_INSERTION, Penalty, SparseNetwork, validate_fit_model
 from ..models.activations import get_growth
 from ..ssn import SSN
@@ -25,7 +25,7 @@ from .warmstart import warm_start
 class PDAP:
     def __init__(
         self, training: SolverOptions, penalty: Penalty, network: SparseNetwork,
-        train_loader: DataLoader, *, insertion: str = DEFAULT_INSERTION,
+        train_loader: TensorSamples | DataLoader, *, insertion: str = DEFAULT_INSERTION,
     ) -> None:
         # A validated copy: callers may pass structured experiment settings or change theirs later.
         self.options = SolverOptions(
@@ -33,7 +33,8 @@ class PDAP:
         validate_fit_model(network, penalty, insertion=insertion)
         self.penalty = penalty
         self.network = network
-        self.train_loader = train_loader
+        # Materialize a caller-provided loader once; PDAP uses the complete sample set.
+        self.train_data = full_batch(train_loader) if isinstance(train_loader, DataLoader) else train_loader
         self.insertion_kind = insertion
         self._cap_of_theorem_applied: float | None = None
 
@@ -65,7 +66,7 @@ class PDAP:
         """Return accepted atoms and their outer weights, or None for weights to warm-start."""
 
         max_insert = 1 if self.options.insert_mode == "sequential" else self.options.max_insert
-        X, V, dV = full_batch(self.train_loader)
+        X, V, dV = self.train_data
         with torch.no_grad():
             Vp, dVp = self.network(X)
         residual = X.detach(), (Vp - V).detach(), (dVp - dV).detach()
@@ -118,7 +119,7 @@ class PDAP:
 
         SSN adds the penalty to this fitting term.
         """
-        X, V, dV = full_batch(self.train_loader)
+        X, V, dV = self.train_data
         moment_weight = self.network.moment_weight_of_atoms()
         target = V.detach().clone(), dV.detach().clone()
 
@@ -142,7 +143,7 @@ class PDAP:
                 c_new = torch.cat([self.network.c.detach(), c_new], dim=0)
             self.network.set_atoms(W, b, c_new)
             if c is None:
-                X, V, dV = full_batch(self.train_loader)
+                X, V, dV = self.train_data
                 warm_start(self.network, self.penalty, X, (V, dV), count)
         return count
 
@@ -169,7 +170,7 @@ class PDAP:
             self._cap_of_theorem_applied = None
             return None
         assert self.network.moment_order is not None  # Nonhomogeneous training was validated before search.
-        X, V, dV = full_batch(self.train_loader)
+        X, V, dV = self.train_data
         residual_norm = float(torch.sqrt(2 * self.network.obj(X, (V, dV)).detach()))
         radius = certificate_radius(
             get_growth(self.network.activation_name) if self.network.activation_name is not None else None,
