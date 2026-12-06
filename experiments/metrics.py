@@ -68,7 +68,7 @@ _CHECKPOINT = (
 
 _RUN = (
     Metric("best_iteration", "selected checkpoint: the least objective_train"),
-    Metric("final_neurons", "support size when the run stopped, after any final uncorrected insertion"),
+    Metric("final_neurons", "support size when the run stopped, before restoring the selected checkpoint"),
     Metric("cap_of_theorem_applied",
            "1 if the exp(5) cap bounded the insertion search radius, 0 if the theorem's radius did"),
     Metric("total_insertion_searches", "candidate searches run"),

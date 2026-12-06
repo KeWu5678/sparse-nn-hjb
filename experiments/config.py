@@ -94,16 +94,13 @@ class EvalConfig:
 
 @dataclass
 class EnvConfig:
-    """Runtime: random seed + logging.
-
-    Fixed (not configured): device is CPU-only (no GPU path exists) and dtype is
-    float64 (hardcoded across PDAP/models/SSN). Surfacing those is future work.
-    """
+    """Random seed, fit device, and logging for this run."""
 
     seed: int = 42
     verbose: bool = True  # Readable stderr; JSONL file output is always enabled.
     log_level: str = "INFO"  # Shared threshold for both outputs.
     log_file: Optional[str] = None  # Defaults to run.jsonl in Hydra's output directory.
+    device: str = "cpu"
 
 
 @dataclass

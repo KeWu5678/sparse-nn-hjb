@@ -2,7 +2,10 @@
 
 from importlib.metadata import files
 from importlib.util import find_spec
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import numpy as np
 import torch
 
 from pdap import fit
@@ -11,18 +14,15 @@ from pdap.io import load_tensors
 
 assert {path.parts[0] for path in files("pdap") if path.suffix == ".py"} == {"pdap"}
 assert find_spec("pdap.config") is None
-for optional in ("numpy", "hydra", "mlflow", "jupyter_core", "ipykernel", "pytest"):
+for optional in ("hydra", "mlflow", "jupyter_core", "ipykernel", "pytest"):
     assert find_spec(optional) is None, f"Base installation unexpectedly includes {optional}"
 
-try:
-    load_tensors("samples.npz")
-except ModuleNotFoundError as error:
-    assert error.name == "numpy" and "pdap[data]" in str(error)
-else:
-    raise AssertionError("Loading array data should require the data extra")
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "samples.npz"
+    points = np.arange(1, 5, dtype=np.float64).reshape(-1, 1)
+    np.savez(path, x=points, v=points.ravel() ** 2, dv=2 * points)
+    x, v, dv = load_tensors(path)
 
-x = torch.arange(1, 5, dtype=torch.float64).reshape(-1, 1)
-v, dv = x.square(), 2 * x
 train, valid = split_value_samples((x, v, dv), 0.75, seed=7)
 normalizer = ValueSampleNormalizer.fit(train)
 scaled_valid = normalizer.normalize(valid)

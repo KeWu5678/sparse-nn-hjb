@@ -49,11 +49,11 @@ class SparseNetwork(nn.Module):
         return not self.use_sphere
 
     def set_atoms(self, inner_weight: Tensor, inner_bias: Tensor, c: Tensor) -> None:
-        """Replace support with independent copies of the supplied atom tensors.
-        """
-        self.inner_weight = inner_weight.clone()
-        self.inner_bias = inner_bias.clone()
-        self.c = nn.Parameter(c.clone())
+        """Replace support with independent copies on the network's device."""
+        device = self.inner_weight.device
+        self.inner_weight = inner_weight.to(device=device, copy=True)
+        self.inner_bias = inner_bias.to(device=device, copy=True)
+        self.c = nn.Parameter(c.to(device=device, copy=True))
 
     def forward(self, x: Tensor) -> tuple[Tensor, Tensor]:
         """Return value (N,1) and input gradient (N,d), including empty support.

@@ -114,7 +114,7 @@ def _run_experiment(cfg: DictConfig) -> None:
     logger.info("data_loaded", path=cfg.data.path, input_dim=samples[0].shape[1])
     options = SolverOptions(**{f.name: cfg.training[f.name] for f in fields(SolverOptions)})
     network, history = fit(
-        *train, validation_data=valid, normalizer=normalizer, options=options,
+        *train, validation_data=valid, normalizer=normalizer, options=options, device=cfg.env.device,
         num_iterations=cfg.training.num_iterations, display_every=cfg.training.display_every,
         **model,
     )

@@ -34,9 +34,9 @@ def region_metrics(
     v_pred, dv_pred = physical_prediction(network, pool["x"], normalizer)
     values = region_split_errors(
         v_pred, dv_pred,
-        torch.as_tensor(pool["v"], dtype=torch.float64).reshape(-1, 1),
-        torch.as_tensor(pool["dv"], dtype=torch.float64),
-        torch.from_numpy(pool["distance"] <= tube_radius),
+        torch.as_tensor(pool["v"], dtype=v_pred.dtype, device=v_pred.device).reshape(-1, 1),
+        torch.as_tensor(pool["dv"], dtype=dv_pred.dtype, device=dv_pred.device),
+        torch.as_tensor(pool["distance"] <= tube_radius, device=v_pred.device),
     )
     if distance is not None:
         if samples is None:
@@ -46,7 +46,8 @@ def region_metrics(
             raise ValueError("the distance cache is not aligned to the dataset")
         v_pred, dv_pred = physical_prediction(network, x, normalizer)
         values.update(distance_binned_error(
-            v_pred, dv_pred, v, dv, torch.as_tensor(distance, dtype=torch.float64),
+            v_pred, dv_pred, v.to(v_pred), dv.to(dv_pred),
+            torch.as_tensor(distance, dtype=v_pred.dtype, device=v_pred.device),
         ))
     return values
 
@@ -138,7 +139,7 @@ def distance_binned_error(
     per_sample = (v_pred - v_true).abs().reshape(-1) + (dv_pred - dv_true).norm(dim=1)
     overall = per_sample.mean().clamp_min(1e-30)
     d = distance.reshape(-1)
-    edges = torch.linspace(d.min(), d.max(), n_bins + 1, dtype=d.dtype)
+    edges = torch.linspace(d.min(), d.max(), n_bins + 1, dtype=d.dtype, device=d.device)
     metrics: dict[str, float] = {}
     for i in range(n_bins):
         lo, hi = edges[i], edges[i + 1]

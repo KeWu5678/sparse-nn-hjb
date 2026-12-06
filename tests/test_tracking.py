@@ -24,6 +24,7 @@ from pdap.eval import relative_errors
 from pdap.models import SparseNetwork
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+CUDA = pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
 
 
 def load_train_module():
@@ -102,9 +103,11 @@ def test_held_out_target_cannot_change_training_tensors_or_saved_scales(tmp_path
     assert saved_scales == [{"x_scale": [4.], "v_scale": 16.}] * 2
 
 
-@pytest.mark.parametrize("normalize", [True, False])
+@pytest.mark.parametrize("normalize,device", [
+    (True, "cpu"), (False, "cpu"), pytest.param(True, "cuda", marks=CUDA),
+])
 def test_training_records_its_fit_in_mlflow_and_reloads_it(
-    tmp_path, monkeypatch, caplog, capsys, tracking_store, normalize,
+    tmp_path, monkeypatch, caplog, capsys, tracking_store, normalize, device,
 ):
     train = load_train_module()
     arrays = {
@@ -131,13 +134,16 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     cfg.training.fit_outer_iterations = 2
     cfg.env.seed = 3
     cfg.env.verbose = False
+    cfg.env.device = device
 
     calls = []
     fit = train.fit
 
     def record_fit(*args, **kwargs):
         calls.append((args, kwargs))
-        return fit(*args, **kwargs)
+        network, history = fit(*args, **kwargs)
+        assert network.inner_weight.device.type == device
+        return network, history
 
     monkeypatch.setattr(train, "fit", record_fit)
     capsys.readouterr()  # Discard the store's own setup messages.
@@ -152,6 +158,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     assert tuple(t.shape for t in kwargs["validation_data"]) == ((1, 2), (1, 1), (1, 2))
     assert kwargs["options"].num_of_initial_pts == 5
     assert kwargs["num_iterations"] == 1
+    assert kwargs["device"] == cfg.env.device
     assert kwargs["activation"] == "softplus"
     assert kwargs["power"] == 1.0
     assert "kind" not in kwargs
@@ -162,6 +169,7 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     [run] = tracking_store.search_runs([tracking_store.get_experiment_by_name("run").experiment_id])
     assert run.info.status == "FINISHED"
     assert run.data.params["data.normalize"] == str(normalize)
+    assert run.data.params["env.device"] == cfg.env.device
     records = [json.loads(line) for line in (run_dir / "run.jsonl").read_text().splitlines()]
     [loaded] = [row for row in records if row["event"] == "data_loaded"]
     assert loaded["input_dim"] == arrays["x"].shape[1]
@@ -201,15 +209,16 @@ def test_training_records_its_fit_in_mlflow_and_reloads_it(
     assert saved.history.rows[saved.iteration]["rel_h1_val"] == run.data.metrics["rel_h1_val"]
 
 
+@pytest.mark.parametrize("device", ["cpu", pytest.param("cuda", marks=CUDA)])
 @pytest.mark.parametrize("normalize", [True, False])
-def test_region_reporting_scores_original_value_units(normalize):
+def test_region_reporting_scores_original_value_units(normalize, device):
     arrays = {
         "x": np.array([[2.0, -4.0], [1.0, 3.0], [-1.0, 2.0], [0.0, 1.0]]),
         "v": np.array([[8.0], [4.0], [2.0], [1.0]]),
         "dv": np.array([[3.0, 5.0], [2.0, 1.0], [1.0, 1.0], [0.0, 1.0]]),
     }
     samples = tuple(torch.from_numpy(arrays[key]) for key in ("x", "v", "dv"))
-    distance = np.array([0.0, 0.2, 0.3, 0.4])
+    distance = np.array([0.0, 0.2, 0.31, 0.43])
     network = SparseNetwork(2)
     network.set_atoms(
         torch.tensor([[0.5, -0.2]], dtype=torch.float64),
@@ -219,9 +228,6 @@ def test_region_reporting_scores_original_value_units(normalize):
     normalizer = ValueSampleNormalizer.fit(samples) if normalize else None
     data = normalizer.normalize(samples) if normalizer is not None else samples
 
-    got = region_metrics(network, normalizer, {**arrays, "distance": distance}, tube_radius=0.2,
-                         samples=samples, distance=distance)
-
     vp, dvp = network(data[0])
     if normalizer is not None:
         # Independent chain-rule calculation, not the reporting implementation.
@@ -230,6 +236,10 @@ def test_region_reporting_scores_original_value_units(normalize):
     target = samples[1:]
     expected = region_split_errors(vp, dvp, *target, torch.from_numpy(distance <= 0.2))
     expected.update(distance_binned_error(vp, dvp, *target, torch.from_numpy(distance)))
+    got = region_metrics(
+        network.to(device), normalizer, {**arrays, "distance": distance},
+        tube_radius=0.2, samples=samples, distance=distance,
+    )
     assert got == pytest.approx(expected, nan_ok=True)
 
 

@@ -23,6 +23,7 @@ help:
 	@printf '\nVariables for sweep:\n'
 	@printf '  %-12s %-44s %s\n' 'EXPERIMENT' 'experiments/conf/experiment/<name>.yaml' '(default: $(EXPERIMENT))'
 	@printf '  %-12s %-44s %s\n' 'JOBS'       'parallel workers'            '(default: $(JOBS))'
+	@printf '  %-12s %-44s %s\n' 'DEVICE'     'override the Hydra fit device, e.g. cuda:0' ''
 	@printf '  %-12s %-44s %s\n' 'VERBOSE'    'stream progress to the console' '(default: $(VERBOSE))'
 	@printf '\nAvailable experiments:\n'
 	@ls experiments/conf/experiment/*.yaml | sed 's|.*/||; s|\.yaml$$||' | sort | sed 's/^/  /'
@@ -46,4 +47,4 @@ sweep: check-mlflow
 	  hydra/launcher=joblib hydra.launcher.n_jobs=$(JOBS) \
 	  hydra.sweep.dir=$(SWEEP_DIR) \
 	  env.verbose=$(VERBOSE) \
-	  env.seed=42
+	  env.seed=42 $(if $(DEVICE),env.device=$(DEVICE))

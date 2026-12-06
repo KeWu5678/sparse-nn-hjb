@@ -20,8 +20,9 @@ class SolverOptions(SSNOptions):
 
     Each correction takes ``fit_outer_iterations`` SSN steps. The correction
     guard discards an increase in the objective. Pruning removes coefficients
-    of magnitude at most ``prune_amp_tol``. The outer loop can insert before
-    correcting or use the historical correction-first ordering.
+    of magnitude at most ``prune_amp_tol``. On the first successful search,
+    ``correction_first`` replaces any starting support and ``insertion_first``
+    extends it. Later steps extend the current support in either mode.
     """
 
     num_of_initial_pts: int = 50
@@ -36,6 +37,11 @@ class SolverOptions(SSNOptions):
     ins_merge_tol: float = 1e-2
     lbfgs_lr: float = 1e-2
     lbfgs_steps: int = 200
+
+    @property
+    def insertion_cap(self) -> int:
+        """Maximum atoms that one search can insert in the selected mode."""
+        return 1 if self.insert_mode == "sequential" else self.max_insert
 
     def __post_init__(self) -> None:
         super().__post_init__()

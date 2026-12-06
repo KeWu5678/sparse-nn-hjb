@@ -46,8 +46,8 @@ def run_training(
 ) -> History:
     """Run an outer-iteration budget with separate measurement and recording.
 
-    Insertion settings belong to PDAP's configuration. This loop obeys its
-    no-candidate stop result and records after correction/pruning. The selected
+    Each iteration uses one search, including the initial search. An empty
+    search stops the run. Successful steps record after correction/pruning. The selected
     checkpoint still minimizes the recorded training objective; no initial row
     is added to an ordinary run. Zero-budget/no-insertion runs record once.
     Progress is logged at checkpoint indices 0, N, 2N,
@@ -59,7 +59,14 @@ def run_training(
         raise ValueError("display_every must be an integer")
     network = pdap.network
     train, valid = evaluation_splits(pdap.train_data, valid_loader)
-    history = History(stop_reason="iteration_budget")
+    options = pdap.options
+    history = History(stop_reason="iteration_budget", settings={
+        "insert_mode": options.insert_mode,
+        "num_of_initial_pts": options.num_of_initial_pts,
+        "insertion_cap": options.insertion_cap,
+        "loop_order": options.loop_order,
+        "has_validation_data": valid_loader is not None,
+    })
     history.run = dict.fromkeys(_COUNTERS.values(), 0)
     history.run.update(
         total_ssn_refinements=0, total_accepted_ssn_refinements=0,
@@ -70,29 +77,13 @@ def run_training(
         display_every=display_every,
     )
     diagnostics = {}
-    if pdap.options.loop_order == "correction_first":
-        # Preserve the historical comparator exactly: initialize, then
-        # correct -> prune -> measure -> insert, including the final insertion.
-        search = _measure(pdap.initialize, history)
-        diagnostics = search
-        if search["stop_reason"] is not None:
-            history.stop_reason = search["stop_reason"]
-        else:
-            for _ in range(num_iterations):
-                correction = _measure(
-                    pdap.train_ssn_outerweights_and_prune, history,
-                )
-                diagnostics = {**search, **correction}
-                diagnostics["solver_seconds"] = search["solver_seconds"] + correction["solver_seconds"]
-                record(diagnostics)
-                search = _measure(pdap.insert, history)
-    else:
-        for _ in range(num_iterations):
-            diagnostics = _measure(pdap.step, history)
-            if diagnostics["stop_reason"] is not None:
-                history.stop_reason = diagnostics["stop_reason"]
-                break
-            record(diagnostics)
+    for iteration in range(num_iterations):
+        initialize = iteration == 0 and options.loop_order == "correction_first"
+        diagnostics = _measure(partial(pdap.step, initialize=initialize), history)
+        if diagnostics["stop_reason"] is not None:
+            history.stop_reason = diagnostics["stop_reason"]
+            break
+        record(diagnostics)
 
     if not history.rows:
         record(diagnostics)

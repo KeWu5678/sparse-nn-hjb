@@ -206,7 +206,7 @@ def _sample_initial_pts(
     if not network.use_sphere:
         log_r_min = math.log(math.exp(-3.0))
         log_r_max = math.log(max(search_radius, math.exp(-3.0) * 1.001))
-        uniform = torch.rand(a.shape[0], dtype=torch.float64)
+        uniform = torch.rand(a.shape[0], dtype=a.dtype, device=a.device)
         radii = torch.exp(log_r_min + (log_r_max - log_r_min) * uniform)
         a = a * radii.unsqueeze(1)
         b = b * radii
