@@ -112,7 +112,8 @@ def load_mlflow_run(run_id: str, *, data_dir: str | Path = DATA_DIR) -> SavedRun
     with tempfile.TemporaryDirectory() as directory:
         artifacts = Path(mlflow.artifacts.download_artifacts(run_id=run_id, dst_path=directory))
         config = json.loads((artifacts / CONFIG_ARTIFACT).read_text(encoding="utf-8"))
-        history = History.from_dict(torch.load(artifacts / HISTORY_ARTIFACT, weights_only=True))
+        history = History.from_dict(torch.load(
+            artifacts / HISTORY_ARTIFACT, map_location="cpu", weights_only=True))
         transform = artifacts / NORMALIZATION_ARTIFACT
         normalizer = (ValueSampleNormalizer.from_dict(json.loads(transform.read_text(encoding="utf-8")))
                       if transform.is_file() else None)

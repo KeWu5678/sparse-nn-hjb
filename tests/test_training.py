@@ -59,8 +59,19 @@ def test_step_completes_optimization_without_quality_evaluation(monkeypatch):
 
 def test_step_prunes_coefficients_at_the_tolerance(monkeypatch):
     network, _, pdap = _case(monkeypatch, prune_amp_tol=1.)  # The inserted coefficient is exactly 1.
-    assert pdap.step()["pruned"] == 1
+    history = training.run_training(pdap, num_iterations=1)
+    assert history.diagnostics[0]["pruned"] == 1
     assert network.n_neurons == 0
+    report = str(history)
+    assert report.count("Neurons pruned") == 1
+    sections = [section.splitlines() for section in report.split("\n\n")]
+    headings = [lines[0] for lines in sections]
+    insertion = headings.index("Insertion (Frank–Wolfe step)")
+    assert headings[insertion + 1] == "Pruning"
+    assert [" ".join(line.split()) for line in sections[insertion + 1][1:]] == [
+        "Refinements accepted 1 / 1", "Inner iterations 0", "Failed inner steps 0",
+        "Neurons pruned 1", "Neurons at end of run 0",
+    ]
 
 
 def test_ssn_trial_failure_and_final_acceptance_reach_history_and_run_totals(monkeypatch):
@@ -99,24 +110,21 @@ def test_ssn_trial_failure_and_final_acceptance_reach_history_and_run_totals(mon
     assert diagnostics["ssn_last_step_success"] is diagnostics["ssn_refinement_accepted"] is True
     assert history.run["total_accepted_ssn_refinements"] == 1
     assert history.states[0]["c"].item() == pytest.approx(.78)
+    lines = {" ".join(line.split()) for line in str(history).splitlines()}
+    assert {"Refinements accepted 1 / 1", "Inner iterations 4", "Failed inner steps 1"} <= lines
 
 
-@pytest.mark.parametrize("order,searches,final_width", [
-    ("insertion_first", 2, 2),
-    ("correction_first", 3, 3),
-])
-def test_each_record_scores_its_checkpoint_and_totals_include_trailing_work(
-    monkeypatch, order, searches, final_width,
-):
-    network, loader, pdap = _case(monkeypatch, order=order, accepted=(True,) * searches)
+@pytest.mark.parametrize("order", ["insertion_first", "correction_first"])
+def test_each_iteration_uses_one_search_and_ends_at_its_scored_checkpoint(monkeypatch, order):
+    network, loader, pdap = _case(monkeypatch, order=order, accepted=(True, True, True))
     history = training.run_training(pdap, num_iterations=2)
 
     assert [state["c"].numel() for state in history.states] == [1, 2]
-    assert history.run["final_neurons"] == network.n_neurons == final_width
+    assert history.run["final_neurons"] == network.n_neurons == 2
     assert [d.get("cap_of_theorem_applied") for d in history.diagnostics] == [1.0, 0.0]
     assert history.best_iteration == 0
-    assert history.run["total_insertion_searches"] == searches
-    assert history.run["total_inserted_neurons"] == searches
+    assert history.run["total_insertion_searches"] == 2
+    assert history.run["total_inserted_neurons"] == 2
     assert history.run["total_ssn_refinements"] == 2
     assert history.run["total_accepted_ssn_refinements"] == 2
     assert history.stop_reason == "iteration_budget"
@@ -143,6 +151,52 @@ def test_terminal_search_is_counted_without_a_duplicate_checkpoint(monkeypatch):
     assert history.run["process_peak_rss_bytes"] == 4096
     assert history.stop_reason == "no_candidate"
     assert [d.get("cap_of_theorem_applied") for d in history.diagnostics] == [1.0]  # The accepted search, not the final failure.
+
+
+def test_correction_first_stops_on_a_failed_search_after_initialization(monkeypatch):
+    network, _, pdap = _case(monkeypatch, order="correction_first", accepted=(True, False, True))
+    history = training.run_training(pdap, num_iterations=2)
+
+    assert history.stop_reason == "no_candidate"
+    assert history.run["total_insertion_searches"] == 2
+    assert history.run["total_ssn_refinements"] == len(history.rows) == 1
+    assert network.n_neurons == history.run["final_neurons"] == 1
+
+
+@pytest.mark.parametrize("mode,cap", [("batch", 4), ("sequential", 1)])
+def test_printed_history_uses_selected_metrics_and_effective_insertion_settings(monkeypatch, mode, cap):
+    _, _, pdap = _case(monkeypatch, order="correction_first", accepted=(True, True),
+                       insert_mode=mode, max_insert=4, num_of_initial_pts=7)
+    x = torch.tensor([[1.0]], dtype=torch.float64)
+    history = training.run_training(pdap, (x, 2 * x, 2 * torch.ones_like(x)), num_iterations=2)
+    saved = history.to_dict()
+    restored = History.from_dict(saved)
+    lines = {" ".join(line.split()) for line in str(restored).splitlines()}
+
+    assert "Selected checkpoint 1 of 2 (lowest training objective)" in lines
+    assert "Returned model 1 neuron" in lines
+    assert "Relative H¹ error 0.00% 50.00%" in lines
+    assert "Neurons at end of run 2" in lines
+    assert f"Mode {mode.capitalize()}" in lines
+    assert "Initial candidates per search 7" in lines
+    assert f"Insertion cap per search {cap}" in lines
+
+    legacy_keys = ("rows", "states", "diagnostics", "run", "stop_reason")
+    legacy = History.from_dict({key: saved[key] for key in legacy_keys})
+    legacy_lines = {" ".join(line.split()) for line in str(legacy).splitlines()}
+    assert "PDAP fit" in legacy_lines
+    assert "Selected checkpoint Train Saved val." in legacy_lines
+    assert legacy_lines.isdisjoint({"Mode Batch", "Mode Sequential"})
+    assert legacy.summary() == restored.summary() == history.summary()
+    assert all(isinstance(value, (int, float)) for value in history.summary().values())
+
+
+def test_printed_history_without_validation_shows_only_training_metrics(monkeypatch):
+    _, _, pdap = _case(monkeypatch)
+    history = training.run_training(pdap, num_iterations=1)
+    header = next(line for line in str(history).splitlines() if "Train" in line)
+    assert "Validation" not in header
+    assert "rel_h1_val" in history.summary()
 
 
 @pytest.mark.parametrize("order", ["insertion_first", "correction_first"])
@@ -177,8 +231,20 @@ def test_failed_legacy_initialization_keeps_existing_model_and_reports_its_size(
     assert history.stop_reason == "no_candidate"
 
 
-@pytest.mark.parametrize("order,searches", [("insertion_first", 0), ("correction_first", 1)])
-def test_zero_budget_records_existing_or_legacy_initialized_state(monkeypatch, order, searches):
+@pytest.mark.parametrize("order,expected_width", [("correction_first", 1), ("insertion_first", 2)])
+def test_first_search_replaces_or_extends_existing_support(monkeypatch, order, expected_width):
+    network, _, pdap = _case(monkeypatch, order=order)
+    network.set_atoms(torch.tensor([[2.]], dtype=torch.float64), torch.zeros(1, dtype=torch.float64),
+                      torch.ones(1, dtype=torch.float64))
+
+    history = training.run_training(pdap, num_iterations=1)
+
+    assert history.run["total_insertion_searches"] == history.run["total_ssn_refinements"] == 1
+    assert history.rows[0]["neurons"] == network.n_neurons == expected_width
+
+
+@pytest.mark.parametrize("order", ["insertion_first", "correction_first"])
+def test_zero_budget_records_existing_state_without_a_search(monkeypatch, order):
     network, loader, pdap = _case(monkeypatch, order=order)
     network.set_atoms(
         torch.tensor([[2.]], dtype=torch.float64),
@@ -189,11 +255,11 @@ def test_zero_budget_records_existing_or_legacy_initialized_state(monkeypatch, o
 
     assert len(history.rows) == 1
     assert history.rows[0]["objective_train"] == evaluate_checkpoint(network, pdap.penalty, loader)["objective_train"]
-    assert history.run["total_insertion_searches"] == searches
+    assert history.run["total_insertion_searches"] == 0
     assert history.run["total_ssn_refinements"] == 0
     assert history.stop_reason == "iteration_budget"
-    assert [d.get("cap_of_theorem_applied") for d in history.diagnostics] == ([1.0] if searches else [None])
-    assert history.states[0]["inner_weight"].item() == (1.0 if searches else 2.0)
+    assert [d.get("cap_of_theorem_applied") for d in history.diagnostics] == [None]
+    assert history.states[0]["inner_weight"].item() == 2.0
 
 
 def test_history_stores_supplied_values_without_prediction_and_copies_diagnostics(monkeypatch):

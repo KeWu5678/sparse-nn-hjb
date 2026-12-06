@@ -28,8 +28,8 @@ both dataset paths and the pendulum evaluation pool and distance cache before ru
 make sweep EXPERIMENT=log_penalty
 ```
 
-`make help` lists the presets. Optional: `JOBS=8` parallel jobs,
-`VERBOSE=true` to stream progress.
+`make help` lists the presets. Set `JOBS` for the number of parallel fits,
+`DEVICE=cuda:0` to fit on a CUDA device, or `VERBOSE=true` to stream progress.
 
 | Preset | Runs | Study |
 | --- | ---: | --- |

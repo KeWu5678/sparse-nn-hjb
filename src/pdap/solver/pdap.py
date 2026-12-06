@@ -42,16 +42,12 @@ class PDAP:
         """Perform the historical correction-first initial support replacement."""
         W, b, c = self._insert()
         count = self._add_atoms(W, b, c, replace=True)
-        diagnostics = self._search_diagnostics(count)
-        diagnostics["stop_reason"] = "no_candidate" if count == 0 else None
-        return diagnostics
+        return self._search_diagnostics(count)
 
 
-    def step(self) -> dict:
-        """Insert, correct and prune one complete step of the paper algorithms.
-        """
-        diagnostics = self.insert()
-        diagnostics["stop_reason"] = "no_candidate" if diagnostics["inserted"] == 0 else None
+    def step(self, *, initialize: bool = False) -> dict:
+        """Search once, then correct and prune. Initialization replaces the starting support."""
+        diagnostics = self.initialize() if initialize else self.insert()
         if diagnostics["stop_reason"] is None:
             diagnostics.update(self.train_ssn_outerweights_and_prune())
         return diagnostics
@@ -65,7 +61,6 @@ class PDAP:
     def _insert(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
         """Return accepted atoms and their outer weights, or None for weights to warm-start."""
 
-        max_insert = 1 if self.options.insert_mode == "sequential" else self.options.max_insert
         X, V, dV = self.train_data
         with torch.no_grad():
             Vp, dVp = self.network(X)
@@ -73,7 +68,7 @@ class PDAP:
         radius = self._search_radius()
         search_settings: dict[str, Any] = dict(
             initial_points=self._sphere(),
-            max_insert=max_insert, merge_tol=self.options.ins_merge_tol, radius=radius,
+            max_insert=self.options.insertion_cap, merge_tol=self.options.ins_merge_tol, radius=radius,
             lbfgs_lr=self.options.lbfgs_lr, lbfgs_steps=self.options.lbfgs_steps,
         )
         if self.insertion_kind == "profile":
@@ -159,7 +154,8 @@ class PDAP:
     def _sphere(self) -> Tuple[torch.Tensor, torch.Tensor]:
         """Sample num_of_initial_pts points uniformly on S^d in R^{d+1}."""
         d = self.network.input_dim
-        v = torch.randn(self.options.num_of_initial_pts, d + 1, dtype=torch.float64, device="cpu")
+        weight = self.network.inner_weight
+        v = torch.randn(self.options.num_of_initial_pts, d + 1, dtype=weight.dtype, device=weight.device)
         v = v / v.norm(dim=1, keepdim=True).clamp_min(1e-12)
         return v[:, :d].contiguous(), v[:, d].contiguous()
 
@@ -184,5 +180,6 @@ class PDAP:
         return {
             "searches": 1,
             "inserted": inserted,
+            "stop_reason": "no_candidate" if inserted == 0 else None,
             "cap_of_theorem_applied": self._cap_of_theorem_applied,
         }

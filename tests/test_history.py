@@ -33,6 +33,16 @@ def test_summary_is_the_selected_row_with_run_totals() -> None:
     }
 
 
+def test_report_formats_process_resources_with_units() -> None:
+    history = History(rows=[{"objective_train": 0.}], run={
+        "solver_seconds": 1.0, "evaluation_seconds": 0.0078,
+        "process_peak_rss_bytes": 512_000_000,
+    })
+    lines = {" ".join(line.split()) for line in str(history).splitlines()}
+    assert {"Solver time 1.00 s", "Evaluation time 7.8 ms",
+            "Peak process memory 488.3 MiB"} <= lines
+
+
 @pytest.mark.parametrize(("objective", "best"), [
     ([3.0, 1.0, 1.0, 2.0], 1),
     ([math.nan, 2.0, 1.5], 2),

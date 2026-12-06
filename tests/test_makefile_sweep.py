@@ -40,7 +40,7 @@ def test_sweep_refuses_to_mix_with_existing_records(tmp_path: Path, existing: st
 def test_sweep_runs_only_training_without_analysis_scripts(tmp_path: Path) -> None:
     result = subprocess.run(
         ["make", "--silent", "sweep", f"SWEEP_DIR={tmp_path / 'records'}", "PY=echo",
-         "MLFLOW_HEALTH=true"],
+         "MLFLOW_HEALTH=true", "DEVICE=cuda:1"],
         cwd=REPO_ROOT,
         text=True,
         capture_output=True,
@@ -51,6 +51,7 @@ def test_sweep_runs_only_training_without_analysis_scripts(tmp_path: Path) -> No
     commands = result.stdout.strip().splitlines()
     assert len(commands) == 1
     assert commands[0].startswith("scripts/train.py -m +experiment=log_penalty ")
+    assert "env.device=cuda:1" in commands[0].split()
 
 
 def test_sweep_stops_before_training_when_mlflow_is_unreachable(tmp_path: Path) -> None:

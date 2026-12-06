@@ -214,13 +214,9 @@ def test_correction_guard_keeps_the_objective_monotone() -> None:
 # --------------------------------------------------------------------------- #
 # Loop order and insertion mode
 # --------------------------------------------------------------------------- #
-def test_insertion_first_ends_on_a_corrected_network() -> None:
-    """final_neurons describes the same network as the last recorded metrics.
-
-    The preserved order ends on an uncorrected insertion, so its final_neurons
-    counts atoms that were never corrected or pruned.
-    """
-    cfg = _cfg(loop_order="insertion_first")
+@pytest.mark.parametrize("order", ["insertion_first", "correction_first"])
+def test_training_ends_on_the_last_recorded_network(order: str) -> None:
+    cfg = _cfg(loop_order=order)
     _, history, _ = _fit(cfg, iterations=4)
     last_recorded = int(history.states[-1]["inner_weight"].shape[0])
     assert history.run["final_neurons"] == last_recorded
