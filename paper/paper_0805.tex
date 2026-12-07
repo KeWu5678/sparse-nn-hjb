@@ -107,7 +107,7 @@ cannot effectively eliminate redundant neurons when they cluster in a small
 neighborhood and introduced a nonconvex penalty for this purpose.
 
 
-However, this formulation poses difficulties for gradient fitting since the formulation is restricted to the ReLU setting:
+However, this formulation poses difficulties for gradient fitting since it is restricted to the ReLU setting:
 the second-order weak derivative of ReLU does not exist as a function while it is a distribution, and we cannot
 use it to approximate higher-order derivatives.
 We need to extend to smooth activation functions.
@@ -161,7 +161,8 @@ l^M(\mu_{\boldsymbol\omega,c}):=
 \end{equation*}
 Assuming bounded Lipschitz domain $D\subset\mathbb R^d$,
 Section~3 introduces the corresponding population fidelity $L$ with respect
-to Lebesgue measure on $D$ and introduce the data generating process.
+to Lebesgue measure on $D$ and the data generating process,
+as well as the integral formulation of the network.
 
 \paragraph{\emph{Contributions}}
 The contributions are the following.
