@@ -100,97 +100,31 @@ The number of neurons $N$ itself becomes an optimization variable.
 Although width alone does not generally explain a model's inductive bias
 \cite{neyshabur2014search}, it is crucial for computational efficiency in many problems.
 Furthermore, sparsity is useful for certain applications, such as knowledge distillation and deconvolution of point-like objects.
-A traditional sparse shallow network uses the ReLU activation and an
-$\ell^1$ penalty on the outer coefficients
-\cite{bengio2005convex,bach2017breaking}.  
-On the other hand, Pieper and Petrosyan \cite{pieper2022nonconvex} showed that convex penalties such as $\ell^1$
+A traditional network uses convex penalty on the outer coefficients
+\cite{bengio2005convex,bach2017breaking},  
+on the other hand, Pieper and Petrosyan \cite{pieper2022nonconvex} showed that convex penalties such as $\ell^1$
 cannot effectively eliminate redundant neurons when they cluster in a small
 neighborhood and introduced a nonconvex penalty for this purpose.
 
 
-But this formulation poses difficulties for gradient fitting since the formulation is restricted to the ReLU setting:
+However, this formulation poses difficulties for gradient fitting since the formulation is restricted to the ReLU setting:
 the second-order weak derivative of ReLU does not exist as a function while it is a distribution, and we cannot
 use it to approximate higher-order derivatives.
 We need to extend to smooth activation functions.
-However, such an extension requires a treatment of the unbounded space of inner
+Such an extension requires a treatment of the unbounded space of inner
 parameters, which breaks the assumptions of the theoretical framework that most of the previous literature \cite{pieper2022nonconvex,bredies2013inverse,azmi2021optimal} relies on. 
 
 For positively $k$-homogeneous activations, radial scaling can be absorbed
 into the outer coefficient, and the network has an equivalent representation
 with inner parameters on the unit sphere. 
-However, for $k\ge2$, the induced nonconvex penalty has infinite right derivative at zero
+But for $k\ge2$, the induced nonconvex penalty has infinite right derivative at zero
 and the usual functional tools to prove the existence and optimality are not applicable. 
-For nonhomogeneous activations such
-as $\tanh$, softplus, and the Gaussian, radial scaling changes the atom and
+
+For nonhomogeneous activations such as $\tanh$, softplus, and the Gaussian, radial scaling changes the atom and
 cannot be removed by normalization. Without normalization, sequences
 with $|\omega|\to\infty$ may retain a nonzero contribution to the represented
 function, as shown in Section~\ref{sec:escape}. 
 We will propose a different framework and address those difficulties in each case.
-
-
-The problem under consideration is the dynamic optimal control problem in the space-time domain
-\begin{equation*}
-\tag{$P$}\label{opt}
-\begin{aligned}
-	&\inf_{u \in L^2(t_0,T;\mathbb R^{m_u})}
-	\mathcal C(u;t_0,x)
-	:=\int_{t_0}^T\bigl(h(y(t))+\eta|u(t)|^2\bigr)\,dt,
-	\quad\eta>0,\\
-	&\text{s.t.}\\
-	& \dot{y} = f(y) + g(y) u,\\
-	& y(t_0) = x,
-\end{aligned}
-\end{equation*}
-with $y(t)\in\mathbb R^d$, $u(t)\in\mathbb R^{m_u}$,
-$h\in C^1(\mathbb R^d)$,
-$f\in C^1(\mathbb R^d;\mathbb R^d)$, and
-$g\in C^1(\mathbb R^d;\mathbb R^{d\times m_u})$. 
-One approach computes an open-loop trajectory of the state, costate, and control
-for a fixed initial condition $x$. The Pontryagin maximum principle (PMP) yields a coupled
-forward--backward two-point boundary value problem:
-\begin{equation*}
-\tag{TPBVP}\label{TPBVP}
-\left\{
-\begin{aligned}
-	&\frac{d}{dt}y^*(t) = f(y^*(t)) + g(y^*(t))u^*(t),\\
-	& y^*(t_0) = x, \\
-	& -\frac{d}{dt} p^*(t) = \partial_y \bigg( f(y^*(t)) +  g(y^*(t)) u^*(t) \bigg)^\top p^*(t) + \partial_y h(y^*(t)),\\
-	& p^*(T) = 0.
-\end{aligned}
-\right.
-\end{equation*}
-The open-loop control does not adjust in response to state disturbances \cite{azmi2021optimal}. In addition, numerical methods for the two-point boundary value problem are sensitive to the initial guess and may fail to converge.
-The second approach leverages the dynamic programming principle and introduces the value function
-$V(t,x):=\inf_u\mathcal C(u;t,x)$,
-which satisfies the Hamilton--Jacobi--Bellman (HJB) equation in the viscosity
-sense:
-\begin{equation*}
-\tag{HJB}\label{HJB}
-\left\{
-\begin{aligned}
-	& -\partial_t V + \frac{1}{4\eta} \nabla_x V(t, x)^\top g(x)g(x)^\top \nabla_x V(t, x)
-	- \nabla_x V(t, x)^\top f(x) - h(x) = 0, \\
-	& V(T, x) = 0.
-\end{aligned}
-\right.
-\end{equation*}
-At points where $V$ is differentiable, the equation holds classically and
-Hamiltonian minimization gives the feedback
-$u^*(t,x)=-(2\eta)^{-1}g(x)^\top\nabla_x V(t,x)$.
-The value function encodes the optimal cost from every state.
-State feedback adapts the input to the current state.
-
-Alongside classical methods to solve (\ref{HJB}), data-driven methods have therefore become
-increasingly common.
-One line of work, introduced in \cite{nakamura2021adaptive}, generates the training data with \eqref{TPBVP} and approximates the optimal value function from it.
-Moreover, Azmi, Kalise and Kunisch \cite{azmi2021optimal} enrich the dataset
-with adjoint information and the value function is then approximated by hyperbolic cross basis functions.
-Neural network approximations form another growing line of work
-\cite{lutter2020hjb, shilova2023revisiting}. Other prior information, such as
-semiconcavity of the value function, can also be incorporated. Alternatively,
-one can use an HJB- or physics-informed loss
-\cite{doya2000reinforcement, munos1999gradient, raissi2019physics,
-tassa2007least, liu2014neural}.\par
 
 For
 $\boldsymbol\omega=(\omega_n)_{n=1}^N$,
@@ -212,16 +146,9 @@ Its gradient is
 	=\sum_{n=1}^N c_n\nabla_x\rho(a_n\cdot x+b_n)\in\mathbb R^d.
 \end{equation*}
 
-We write $V(x):=V(0,x)$.
-The training data are computed numerically from \eqref{TPBVP}. For the trajectory
-starting from $x^m$, let $v^m$ denote its accumulated cost and
-$g^m:=p^{*,m}(0)$ its initial costate. For an exact optimal trajectory at a sample
-where $V$ is differentiable, sensitivity relations give $g^m=\nabla_x V(x^m)$
-\cite{cristiani2010initialization,cannarsa1991some,clarke1987relationship}.
-At a nondifferentiable point, competing optimal paths may supply different costates;
-no classical gradient is asserted there. Thus the data consist of
-triples $\{x^m,v^m,g^m\}_{m=1}^M$.
-We have the minimization problem
+
+Given the dataset consist of the state-value-gradient triples $\{x^m,v^m,g^m\}_{m=1}^M$,
+we have the minimization problem
 \begin{equation*}
 \min_{N,\boldsymbol\omega,c}l^M(\mu_{\boldsymbol\omega,c}),
 \qquad
@@ -232,9 +159,9 @@ l^M(\mu_{\boldsymbol\omega,c}):=
 +|g^m-\nabla\mathcal N_{\boldsymbol\omega,c}(x^m)|^2
 \right).
 \end{equation*}
-Given a bounded Lipschitz domain $D\subset\mathbb R^d$,
+Assuming bounded Lipschitz domain $D\subset\mathbb R^d$,
 Section~3 introduces the corresponding population fidelity $L$ with respect
-to Lebesgue measure on $D$.
+to Lebesgue measure on $D$ and introduce the data generating process.
 
 \paragraph{\emph{Contributions}}
 The contributions are the following.
@@ -387,6 +314,80 @@ The symbol $\delta_\omega$ denotes the Dirac measure at $\omega$.
 We reserve $p$ for the moment order.
 
 \section{The learning problem}
+For the gradient-augmented training,
+the problem under consideration is the dynamic optimal control problem in the space-time domain
+\begin{equation*}
+\tag{$P$}\label{opt}
+\begin{aligned}
+	&\inf_{u \in L^2(t_0,T;\mathbb R^{m_u})}
+	\mathcal C(u;t_0,x)
+	:=\int_{t_0}^T\bigl(h(y(t))+\eta|u(t)|^2\bigr)\,dt,
+	\quad\eta>0,\\
+	&\text{s.t.}\\
+	& \dot{y} = f(y) + g(y) u,\\
+	& y(t_0) = x,
+\end{aligned}
+\end{equation*}
+with $y(t)\in\mathbb R^d$, $u(t)\in\mathbb R^{m_u}$,
+$h\in C^1(\mathbb R^d)$,
+$f\in C^1(\mathbb R^d;\mathbb R^d)$, and
+$g\in C^1(\mathbb R^d;\mathbb R^{d\times m_u})$. 
+The Pontryagin maximum principle (PMP) yields a coupled forward--backward two-point boundary value problem:
+\begin{equation*}
+\tag{TPBVP}\label{TPBVP}
+\left\{
+\begin{aligned}
+	&\frac{d}{dt}y^*(t) = f(y^*(t)) + g(y^*(t))u^*(t),\\
+	& y^*(t_0) = x, \\
+	& -\frac{d}{dt} p^*(t) = \partial_y \bigg( f(y^*(t)) +  g(y^*(t)) u^*(t) \bigg)^\top p^*(t) + \partial_y h(y^*(t)),\\
+	& p^*(T) = 0.
+\end{aligned}
+\right.
+\end{equation*}
+The open-loop control does not adjust in response to state disturbances \cite{azmi2021optimal}. In addition, numerical methods for the two-point boundary value problem are sensitive to the initial guess and may fail to converge.
+The second approach leverages the dynamic programming principle and introduces the value function
+$V(t,x):=\inf_u\mathcal C(u;t,x)$,
+which satisfies the Hamilton--Jacobi--Bellman (HJB) equation in the viscosity
+sense:
+\begin{equation*}
+\tag{HJB}\label{HJB}
+\left\{
+\begin{aligned}
+	& -\partial_t V + \frac{1}{4\eta} \nabla_x V(t, x)^\top g(x)g(x)^\top \nabla_x V(t, x)
+	- \nabla_x V(t, x)^\top f(x) - h(x) = 0, \\
+	& V(T, x) = 0.
+\end{aligned}
+\right.
+\end{equation*}
+At points where $V$ is differentiable, the equation holds classically and
+Hamiltonian minimization gives the feedback
+$u^*(t,x)=-(2\eta)^{-1}g(x)^\top\nabla_x V(t,x)$.
+The value function encodes the optimal cost from every state.
+State feedback adapts the input to the current state.
+
+
+\subsection{The data generation process}
+Alongside classical methods to solve (\ref{HJB}), data-driven methods have therefore become
+increasingly common.
+One line of work, introduced in \cite{nakamura2021adaptive}, generates the training data with \eqref{TPBVP} and approximates the optimal value function from it.
+Moreover, Azmi, Kalise and Kunisch \cite{azmi2021optimal} enrich the dataset
+with adjoint information and the value function is then approximated by hyperbolic cross basis functions.
+Neural network approximations form another growing line of work
+\cite{lutter2020hjb, shilova2023revisiting}. Other prior information, such as
+semiconcavity of the value function, can also be incorporated. Alternatively,
+one can use an HJB- or physics-informed loss
+\cite{doya2000reinforcement, munos1999gradient, raissi2019physics,
+tassa2007least, liu2014neural}.\par
+
+We write $V(x):=V(0,x)$.
+The training data are computed numerically from \eqref{TPBVP}. For the trajectory
+starting from $x^m$, let $v^m$ denote its accumulated cost and
+$g^m:=p^{*,m}(0)$ its initial costate. For an exact optimal trajectory at a sample
+where $V$ is differentiable, sensitivity relations give $g^m=\nabla_x V(x^m)$
+\cite{cristiani2010initialization,cannarsa1991some,clarke1987relationship}.
+At a nondifferentiable point, competing optimal paths may supply different costates;
+no classical gradient is asserted there. Thus the data consist of
+triples $\{x^m,v^m,g^m\}_{m=1}^M$.
 
 \subsection{The value operator and the gradient-augmented loss}
 The finite network $\mathcal N_{\boldsymbol\omega,c}$ corresponds to the
