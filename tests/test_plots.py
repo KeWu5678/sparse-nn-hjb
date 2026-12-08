@@ -34,6 +34,18 @@ def test_save_figure_creates_folders_and_closes_the_figure(tmp_path):
     assert not plt.fignum_exists(fig.number)
 
 
+def test_save_figure_drops_only_an_opaque_alpha_channel(tmp_path):
+    from PIL import Image
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    opaque = save_figure(fig, tmp_path / "opaque.png")[0]
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    clear = save_figure(fig, tmp_path / "clear.png", transparent=True)[0]
+    assert Image.open(opaque).mode == "RGB"
+    assert Image.open(clear).mode == "RGBA"
+
+
 def test_summary_frontier_preserves_distinct_marker_policy():
     fig, ax = plot_summary_frontier([dict(ns=np.arange(1, 49), h1=np.arange(48, 0, -1),
                                         color="red", ls="--", label="model")])

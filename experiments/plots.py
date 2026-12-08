@@ -49,10 +49,26 @@ def save_figure(fig, path, *, dpi=300, tight=True, pad=2.0, close=True,
             with Image.open(out) as image:
                 image.convert("P", palette=Image.Palette.ADAPTIVE,
                               colors=palette_colors).save(out, optimize=True)
+        elif fmt == "png":
+            _drop_opaque_alpha(out)
         saved.append(out)
     if close:
         plt.close(fig)
     return saved
+
+
+def _drop_opaque_alpha(path):
+    """Rewrite a fully opaque RGBA PNG as RGB, pixel for pixel.
+
+    Matplotlib always writes an alpha channel; pdfTeX embeds it as a separate
+    soft mask, roughly doubling each figure's size in the compiled PDF.
+    """
+    from PIL import Image
+    with Image.open(path) as image:
+        if image.mode != "RGBA" or image.getchannel("A").getextrema() != (255, 255):
+            return
+        rgb, dpi = image.convert("RGB"), image.info.get("dpi")
+    rgb.save(path, optimize=True, **({"dpi": dpi} if dpi else {}))
 
 
 def plot_activation_curves(x, curves, styles, panels):
